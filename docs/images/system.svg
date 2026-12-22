@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 484" width="900" height="484" role="img" aria-labelledby="title" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title id="title">The whole system: three programs on the Pi, and what they talk to</title>
+  <style>
+    .bg { fill: #ffffff }
+    text { fill: #1f1f1e }
+    .name { font-weight: 600 }
+    .line { font-size: 12px }
+    .note { font-size: 11.5px; fill: #5f5e5a }
+    .card { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .later { fill: none; stroke: #8c8b85; stroke-width: 1.25; stroke-dasharray: 5 4 }
+    .group { fill: #8c8b85; fill-opacity: .08; stroke: #8c8b85; stroke-width: 1.25 }
+    .main { fill: #2a78d6; fill-opacity: .12; stroke: #2a78d6; stroke-width: 2 }
+    .link { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .head { fill: #8c8b85 }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1c1c1b }
+      text { fill: #f2f1ec }
+      .note { fill: #b5b4ad }
+      .main { fill: #5a9ff0; stroke: #5a9ff0 }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="900" height="484" rx="8"/>
+  <text x="20" y="32" font-size="15" class="name">The whole system: three programs on the Pi, and what they talk to</text>
+
+  <rect class="group" x="216" y="56" width="456" height="404" rx="12"/>
+  <text x="232" y="80" class="name">Raspberry Pi 5</text>
+
+  <rect class="later" x="20" y="126" width="156" height="64" rx="8"/>
+  <text x="32" y="148" class="name">Buttons and lights</text>
+  <text x="32" y="165" class="line">Real ones to come;</text>
+  <text x="32" y="181" class="line">on-screen for now</text>
+
+  <rect class="card" x="20" y="218" width="156" height="48" rx="8"/>
+  <text x="32" y="240" class="name">Mic and speaker</text>
+  <text x="32" y="257" class="line">Over USB</text>
+
+  <rect class="card" x="20" y="294" width="156" height="64" rx="8"/>
+  <text x="32" y="316" class="name">Parent's phone</text>
+  <text x="32" y="333" class="line">Settings page in its</text>
+  <text x="32" y="349" class="line">browser, over Wi-Fi</text>
+
+  <rect class="card" x="20" y="386" width="156" height="64" rx="8"/>
+  <text x="32" y="408" class="name">Mac</text>
+  <text x="32" y="425" class="line">Installs and updates,</text>
+  <text x="32" y="441" class="line">over SSH</text>
+
+  <rect class="card" x="232" y="92" width="184" height="64" rx="8"/>
+  <text x="244" y="114" class="name">systemd</text>
+  <text x="244" y="131" class="line">Starts boxd at power-on,</text>
+  <text x="244" y="147" class="line">restarts it if it fails</text>
+
+  <rect class="main" x="232" y="192" width="184" height="116" rx="8"/>
+  <text x="244" y="214" class="name">boxd</text>
+  <text x="244" y="231" class="line">Our program, in Python</text>
+  <text x="244" y="247" class="line">Decides what a press does</text>
+  <text x="244" y="263" class="line">Records and plays sound</text>
+  <text x="244" y="279" class="line">Sends and receives</text>
+  <text x="244" y="295" class="line">Serves the settings page</text>
+
+  <rect class="card" x="232" y="352" width="184" height="80" rx="8"/>
+  <text x="244" y="374" class="name">/var/lib/kabootar</text>
+  <text x="244" y="391" class="line">Messages, sound files,</text>
+  <text x="244" y="407" class="line">people, settings and</text>
+  <text x="244" y="423" class="line">WhatsApp keys</text>
+
+  <rect class="card" x="524" y="192" width="132" height="64" rx="8"/>
+  <text x="536" y="214" class="name">wacli</text>
+  <text x="536" y="231" class="line">Stays connected</text>
+  <text x="536" y="247" class="line">to WhatsApp</text>
+
+  <rect class="card" x="524" y="360" width="132" height="64" rx="8"/>
+  <text x="536" y="382" class="name">rclone</text>
+  <text x="536" y="399" class="line">Copies messages</text>
+  <text x="536" y="415" class="line">to the cloud</text>
+
+  <rect class="card" x="716" y="92" width="164" height="48" rx="8"/>
+  <text x="728" y="114" class="name">Relatives' phones</text>
+  <text x="728" y="131" class="line">Ordinary WhatsApp</text>
+
+  <rect class="card" x="716" y="192" width="164" height="64" rx="8"/>
+  <text x="728" y="214" class="name">WhatsApp</text>
+  <text x="728" y="231" class="line">Carries voice notes,</text>
+  <text x="728" y="247" class="line">encrypted</text>
+
+  <rect class="card" x="716" y="292" width="164" height="48" rx="8"/>
+  <text x="728" y="314" class="name">Spare Android phone</text>
+  <text x="728" y="331" class="line">Holds the box's number</text>
+
+  <rect class="card" x="716" y="360" width="164" height="64" rx="8"/>
+  <text x="728" y="382" class="name">Google Drive</text>
+  <text x="728" y="399" class="line">Keeps every voice note,</text>
+  <text x="728" y="415" class="line">a folder per month</text>
+
+  <path class="link" d="M176 158H196V214H232" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M176 242H232" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M176 326H196V276H232" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M176 418H216" marker-end="url(#arrow)"/>
+  <path class="link" d="M324 156V192" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M324 308V352" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M416 224H524" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M416 284H470V392H524" marker-end="url(#arrow)"/>
+  <path class="link" d="M656 224H716" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M656 392H716" marker-end="url(#arrow)"/>
+  <path class="link" d="M798 140V192" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M798 292V256" marker-end="url(#arrow)"/>
+  <text x="332" y="178" class="note">starts, watches</text>
+  <text x="332" y="334" class="note">saves, reads</text>
+  <text x="424" y="216" class="note">commands, events</text>
+  <text x="478" y="340" class="note">runs every 10 minutes</text>
+  <text x="790" y="278" text-anchor="end" class="note">owns the account</text>
+</svg>

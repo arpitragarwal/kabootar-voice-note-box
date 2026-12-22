@@ -6,7 +6,7 @@
 
 On the Pi, the other options come from /etc/kabootar.env, as KABOOTAR_MIC and so on.
 
-Real buttons come in milestone 4. Until then the on-screen ones are served to
+The real buttons are not built yet. Until then the on-screen ones are served to
 the Pi itself only; README.md says how to reach them from another computer.
 """
 import argparse

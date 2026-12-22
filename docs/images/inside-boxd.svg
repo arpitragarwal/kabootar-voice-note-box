@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 428" width="900" height="428" role="img" aria-labelledby="title" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title id="title">Inside boxd: parts that run side by side and meet at the store</title>
+  <style>
+    .bg { fill: #ffffff }
+    text { fill: #1f1f1e }
+    .name { font-weight: 600 }
+    .line { font-size: 12px }
+    .note { font-size: 11.5px; fill: #5f5e5a }
+    .card { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .later { fill: none; stroke: #8c8b85; stroke-width: 1.25; stroke-dasharray: 5 4 }
+    .group { fill: #8c8b85; fill-opacity: .08; stroke: #8c8b85; stroke-width: 1.25 }
+    .main { fill: #2a78d6; fill-opacity: .12; stroke: #2a78d6; stroke-width: 2 }
+    .link { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .head { fill: #8c8b85 }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1c1c1b }
+      text { fill: #f2f1ec }
+      .note { fill: #b5b4ad }
+      .main { fill: #5a9ff0; stroke: #5a9ff0 }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="900" height="428" rx="8"/>
+  <text x="20" y="32" font-size="15" class="name">Inside boxd: parts that run side by side and meet at the store</text>
+
+  <rect class="group" x="180" y="56" width="584" height="352" rx="12"/>
+  <text x="196" y="80" class="name">boxd</text>
+
+  <rect class="card" x="20" y="98" width="124" height="48" rx="8"/>
+  <text x="32" y="120" class="name">Mic, speaker</text>
+  <text x="32" y="137" class="line">Over USB</text>
+
+  <rect class="card" x="20" y="224" width="124" height="48" rx="8"/>
+  <text x="32" y="246" class="name">Browser</text>
+  <text x="32" y="263" class="line">Phone or Mac</text>
+
+  <rect class="card" x="196" y="208" width="140" height="80" rx="8"/>
+  <text x="208" y="230" class="name">Web pages</text>
+  <text x="208" y="247" class="line">Settings, port 8780</text>
+  <text x="208" y="263" class="line">On-screen buttons,</text>
+  <text x="208" y="279" class="line">port 8737</text>
+
+  <rect class="card" x="388" y="92" width="160" height="80" rx="8"/>
+  <text x="400" y="114" class="name">Button loop</text>
+  <text x="400" y="131" class="line">50 times a second:</text>
+  <text x="400" y="147" class="line">presses, lights,</text>
+  <text x="400" y="163" class="line">recording, playing</text>
+
+  <rect class="main" x="388" y="216" width="160" height="64" rx="8"/>
+  <text x="400" y="238" class="name">Store</text>
+  <text x="400" y="255" class="line">People, messages and</text>
+  <text x="400" y="271" class="line">settings, in SQLite</text>
+
+  <rect class="card" x="388" y="324" width="160" height="64" rx="8"/>
+  <text x="400" y="346" class="name">Archive</text>
+  <text x="400" y="363" class="line">Every 10 minutes:</text>
+  <text x="400" y="379" class="line">copies new messages</text>
+
+  <rect class="card" x="600" y="92" width="148" height="80" rx="8"/>
+  <text x="612" y="114" class="name">WhatsApp link</text>
+  <text x="612" y="131" class="line">Keeps wacli running;</text>
+  <text x="612" y="147" class="line">sends and fetches</text>
+  <text x="612" y="163" class="line">through it</text>
+
+  <rect class="card" x="600" y="216" width="148" height="64" rx="8"/>
+  <text x="612" y="238" class="name">Mailman</text>
+  <text x="612" y="255" class="line">Every second: sends,</text>
+  <text x="612" y="271" class="line">receives, blue ticks</text>
+
+  <rect class="card" x="796" y="108" width="84" height="48" rx="8"/>
+  <text x="808" y="130" class="name">wacli</text>
+  <text x="808" y="147" class="line">WhatsApp</text>
+
+  <rect class="card" x="796" y="332" width="84" height="48" rx="8"/>
+  <text x="808" y="354" class="name">rclone</text>
+  <text x="808" y="371" class="line">Cloud</text>
+
+  <path class="link" d="M144 122H388" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M144 248H196" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M266 208V152H388" marker-end="url(#arrow)"/>
+  <path class="link" d="M336 248H388" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M468 172V216" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M468 280V324" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M548 248H600" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M674 172V216" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M748 132H796" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M548 356H796" marker-end="url(#arrow)"/>
+  <text x="274" y="168" class="note">presses</text>
+</svg>

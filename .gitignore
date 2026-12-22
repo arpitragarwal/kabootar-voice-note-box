@@ -7,3 +7,5 @@ __pycache__/
 # private recordings and WhatsApp keys
 *-data/
 .DS_Store
+# working notes, kept on the Mac only
+PLAN.md
