@@ -90,10 +90,11 @@ def test_guessing_is_slowed_down(site):
 def test_changing_the_password_signs_everyone_out(site):
     site.login()
     assert site.do("password", old="wrong", new="long enough now")[0] == 400
-    assert site.do("password", old=site.password, new="short")[0] == 400
-    assert site.do("password", old=site.password, new="long enough now")[0] == 200
+    for bad in ("", "  ", None, "x" * 201):
+        assert site.do("password", old=site.password, new=bad)[0] == 400
+    assert site.do("password", old=site.password, new="tuna")[0] == 200     # any length will do
     assert site.ask("GET", "/api/state")[0] == 401
-    assert site.login()[0] == 400 and site.login("long enough now")[0] == 200
+    assert site.login()[0] == 400 and site.login("tuna")[0] == 200
 
 
 def test_other_websites_cannot_post(site):

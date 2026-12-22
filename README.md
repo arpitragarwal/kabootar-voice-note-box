@@ -31,7 +31,7 @@ WhatsApp goes through [wacli](https://wacli.sh) 0.29.0, exactly that version. On
 
 ## On the Raspberry Pi
 
-*First installed on a real Pi 5 on 2026-12-22. Sound, a pulled plug and lost Wi-Fi are still to try there.*
+*Running on a real Pi 5 since 2026-12-22, and it came back by itself after its plug was pulled. Sound and lost Wi-Fi are still to try there.*
 
 1. With [Raspberry Pi Imager](https://www.raspberrypi.com/software/), write **Raspberry Pi OS Lite (64-bit)** to the SD card. In its settings, name the Pi `kabootar`, choose a user name, add your Wi-Fi, and turn on SSH.
 2. Put the card in the Pi, plug it in, and wait a few minutes.

@@ -179,7 +179,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 **Built, but not yet tried for real**
 - WhatsApp with a real account, including blue ticks. This waits for the box's SIM card
-- Sound, a pulled plug and lost Wi-Fi on the Pi
+- Sound and lost Wi-Fi on the Pi. It has come back by itself after a pulled plug, but not yet with messages waiting
 - The Google Drive archive
 
 **Not built yet**

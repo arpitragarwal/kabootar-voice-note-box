@@ -165,9 +165,10 @@ class Settings:
 
     def _change_password(self, body):
         self._check(body["old"])
-        if not 10 <= len(str(body["new"])) <= 200:
-            raise Refused("Use at least 10 characters.")
-        _save_password(self.store, str(body["new"]))
+        new = body["new"]
+        if not isinstance(new, str) or not new.strip() or len(new) > 200:
+            raise Refused("Type a new password, up to 200 characters.")
+        _save_password(self.store, new)
         self._sign_everyone_out()
 
     def _make_server(self, host, port):
