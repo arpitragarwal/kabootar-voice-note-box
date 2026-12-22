@@ -79,6 +79,9 @@ class Mailman:
         if row["slot"] < 0:
             self.store.set_send_status(i, "failed", error="this person was removed")
             return
+        # Checked first, so that hours without Wi-Fi do not wear out the SD card.
+        if self.transport.status()["state"] != "connected":
+            raise Offline
         try:
             seconds, bars = make_voice_note(row["path"], ogg)
         except Exception as e:   # unreadable recording: don't block the ones behind it
@@ -93,7 +96,7 @@ class Mailman:
             raise
         except NotSent as e:
             wait = min(3600, 30 * 2 ** min(row["attempts"], 10))
-            self.store.set_send_status(i, "pending", error=str(e), retry_at=self.clock() + wait)
+            self.store.put_off(i, str(e), self.clock() + wait)
             self.log(f"message {i} did not go out, trying again in {wait}s: {e}")
         except Rejected as e:
             self.store.set_send_status(i, "failed", error=str(e))

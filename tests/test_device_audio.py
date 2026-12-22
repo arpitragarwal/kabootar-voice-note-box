@@ -101,6 +101,19 @@ def test_finds_devices_plugged_in_after_starting(sd, tmp_path):
     assert (sd.played[2], sd.mic.device) == (2, 1)
 
 
+def test_default_speaker_changes_while_running(sd, tmp_path):
+    """Such as AirPods going back in their case."""
+    sf.write(str(tmp_path / "a.wav"), np.full(4800, 0.1), RATE)
+    play, looked = sd.play, []
+    def gone_until_it_looks_again(*args, **kw):
+        if not looked:
+            raise OSError("no such device")
+        play(*args, **kw)
+    sd.play, sd._initialize = gone_until_it_looks_again, lambda: looked.append(1)
+    DeviceAudio(Config()).play(tmp_path / "a.wav")
+    assert sd.played and looked == [1]
+
+
 @pytest.mark.parametrize("rate", [16000, 24000, 44100, 48000])
 def test_plays_everything_at_one_rate(rate):
     def tone(r):

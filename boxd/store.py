@@ -178,8 +178,12 @@ class Store:
 
     def begin_send(self, outbox_id):
         """Any id left from an earlier try no longer applies."""
-        self._run("UPDATE outbox SET status='sending', wa_id=NULL, attempts=attempts+1 WHERE id=?",
-                  outbox_id)
+        self._run("UPDATE outbox SET status='sending', wa_id=NULL WHERE id=?", outbox_id)
+
+    def put_off(self, outbox_id, error, retry_at):
+        """It did not go out. Each time counts, and makes the next wait longer."""
+        self._run("UPDATE outbox SET status='pending', attempts=attempts+1, error=?, retry_at=? "
+                  "WHERE id=?", error, retry_at, outbox_id)
 
     def retry_failed(self, outbox_id):
         self._run("UPDATE outbox SET status='pending', attempts=0, retry_at=0, error=NULL "

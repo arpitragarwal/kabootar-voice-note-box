@@ -155,8 +155,21 @@ def test_lit_button_plays_oldest_first_then_goes_out(rig):
     rig.tap(0)
     rig.run(1.5)
     assert rig.c.lights() == {0: "on"}
-    rig.run(2)
-    assert rig.audio.log == ["new", a, b] and rig.c.lights() == {}
+    rig.run(2.5)
+    assert rig.audio.log == ["new", a, "next", b] and rig.c.lights() == {}
+
+
+def test_the_ding_between_messages(rig):
+    a, b, c = (rig.arrives(rig.gran) for _ in range(3))
+    rig.tap(0)
+    rig.run(1.2)                                        # the first has ended, the ding is on
+    assert rig.audio.log == [a, "next"] and rig.c.state is State.PLAYING
+    assert rig.store.unplayed_counts() == {0: 2}
+    rig.tap(0)                                          # pressing now skips nothing
+    rig.tap(1)
+    rig.run(5)
+    assert rig.audio.log == [a, "next", b, "next", c]   # and none after the last
+    assert rig.c.state is State.IDLE and rig.c.lights() == {}
 
 
 def test_mashing_does_not_skip(rig):
@@ -269,6 +282,10 @@ class Wire:
     def __init__(self):
         self.sent, self.inbox, self.acked, self.heard = [], [], [], []
         self.error = self.found = None
+        self.state = "connected"
+
+    def status(self):
+        return {"state": self.state}
 
     def send_voice(self, to, ogg, seconds, waveform):
         if self.error:
@@ -320,6 +337,27 @@ def test_waits_offline_then_sends_once(post):
     post.mail.send_all()
     post.mail.send_all()
     assert post.wire.sent == [("+2", 3, 64)] and status(post) == ["sent"]
+
+
+def test_a_long_time_offline_costs_nothing(post):
+    post.store.queue_send(post.nani, post.flac, NOON)
+    before = sorted(post.tmp.iterdir())
+    for state, error in (("offline", None), ("connected", Offline())):   # known, then found out
+        post.wire.state, post.wire.error = state, error
+        for _ in range(50):
+            with pytest.raises(Offline):
+                post.mail.send_all()
+        if state == "offline":
+            assert sorted(post.tmp.iterdir()) == before                  # no file written each time
+    post.wire.error = NotSent("hiccup")
+    post.mail.send_all()
+    post.wire.error = None
+    post.t += 29
+    post.mail.send_all()
+    assert not post.wire.sent
+    post.t += 2                     # the first real failure waits 30 seconds, not an hour
+    post.mail.send_all()
+    assert status(post) == ["sent"]
 
 
 @pytest.mark.parametrize("found,sends", [("abc", 0), (None, 1)])

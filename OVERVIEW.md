@@ -2,7 +2,7 @@
 
 Kabootar is a box with one photo button per relative, for a 2–3-year-old. He presses a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
 
-This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, but the physical buttons aren't built yet, and it hasn't been used with a real WhatsApp account. [What's left](#whats-left) has the full list.
+This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, and it has sent and received voice notes over real WhatsApp from a Mac. The physical buttons aren't built yet, and the Pi isn't linked to WhatsApp yet. [What's left](#whats-left) has the full list.
 
 To install or run it, see the [README](README.md).
 
@@ -91,7 +91,7 @@ The chime in step 3 means "saved and on its way", not "delivered".
 2. `boxd` checks that list every second and looks up the sender. If they aren't on the box, nothing is downloaded; they show up on the settings page instead.
 3. For someone on the box, `boxd` downloads the sound, saves it, and adds it to the **inbox**.
 4. Grandma's button lights up and a chime plays. During quiet hours, there's no light or sound until morning.
-5. He presses the lit button. All her new messages play, oldest first, and then the light goes out.
+5. He presses the lit button. All her new messages play, oldest first, with a short pause and a soft ding between them. Then the light goes out.
 6. `boxd` tells WhatsApp he has listened, so Grandma should see blue ticks.
 
 ## Inside boxd
@@ -106,7 +106,7 @@ The chime in step 3 means "saved and on its way", not "delivered".
 
 | When | He presses | What happens |
 |---|---|---|
-| Light on | That button | Plays their new messages, then the light goes out |
+| Light on | That button | Plays their new messages with a ding between them, then the light goes out |
 | Light off | That button | Beeps and starts recording |
 | Recording | The same button | Stops and sends |
 | Recording | Another button | Nothing |
@@ -178,7 +178,8 @@ In the last case, a relative whose phone was off the whole time could get the me
 ## What's left
 
 **Built, but not yet tried for real**
-- WhatsApp with a real account, including blue ticks. This waits for the box's SIM card
+- WhatsApp on the Pi. From a Mac, linking, voice notes both ways, blue ticks and lost Wi-Fi all work
+- A voice note from someone who isn't on the box
 - Sound and lost Wi-Fi on the Pi. It has come back by itself after a pulled plug, but not yet with messages waiting
 - The Google Drive archive
 

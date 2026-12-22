@@ -28,7 +28,7 @@ class Controller:
         self.state = State.IDLE
         self.person = None        # who the current action is about
         self._queue_mode = False  # playing new messages, as opposed to a replay
-        self._current = None      # inbox row being played
+        self._current = None      # inbox row being played; none during the ding between two
         self._held_since = None   # set while the button that began this is still down
         self._path = None
         self._rec_began = 0.0
@@ -141,11 +141,16 @@ class Controller:
                 self._idle()
 
     def _played(self):
-        if self._queue_mode:
-            self.store.mark_played(self._current["id"], self.wall())
-            self._play_next()
-        else:
+        if not self._queue_mode:
             self._idle()
+            return
+        if self._current:
+            self.store.mark_played(self._current["id"], self.wall())
+            self._current = None
+            if self.store.next_unplayed(self.person["id"]):
+                self.audio.chime("next")    # when it ends, we come back here
+                return
+        self._play_next()
 
     def _idle(self):
         self.state = State.IDLE

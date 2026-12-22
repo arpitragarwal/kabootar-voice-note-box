@@ -27,6 +27,8 @@ CHIMES = {
     "sent": _tones((523, 0.1), (659, 0.1), (784, 0.2)),
     "new": _tones((784, 0.15), (988, 0.15), (784, 0.15), (988, 0.3)),
     "no": _tones((220, 0.25)),
+    # Between two messages: a pause, one soft ding, a pause.
+    "next": np.concatenate([_tones((0, 0.4)), _tones((660, 0.25), gain=0.15), _tones((0, 0.4))]),
 }
 
 
@@ -146,18 +148,17 @@ class DeviceAudio:
 
     def _use(self, kind, start):
         """start(device), looking again at what is plugged in if that fails."""
-        name = self.names[kind]
-        if not name:
-            return start(None)
+        def find():
+            return find_device(self.sd, kind, self.names[kind]) if self.names[kind] else None
         try:
-            return start(find_device(self.sd, kind, name))
+            return start(find())
         except Exception:
             # The sound library only looks when it starts. Nothing may be playing meanwhile.
             self._out = None
             self.sd.stop()
             self.sd._terminate()
             self.sd._initialize()
-            return start(find_device(self.sd, kind, name))
+            return start(find())
 
     def _start_output(self, data):
         self._out = None
