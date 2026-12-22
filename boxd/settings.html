@@ -33,20 +33,21 @@ p { margin: 0; }
 
 /* frame */
 #app, #login { max-width: 640px; margin: auto; padding: 0 16px; }
-#app { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 10px; }
+#app { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; gap: 4px; padding: 10px 0; }
+header > div { flex: 1; min-width: 0; }
+#gear { width: 44px; height: 44px; display: grid; place-items: center; margin-right: -10px; color: var(--ink); }
 h1 { font-size: 22px; margin: 0; }
+#back { display: inline-flex; align-items: center; min-height: 44px; margin-left: -6px; color: var(--go); text-decoration: none; }
+#back svg { transform: rotate(180deg); }
 #link-chip { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; color: var(--soft); font-size: 14px; }
 #link-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #2f9e6e; }
 #link-chip.bad { color: var(--bad); }
 #link-chip.bad::before { background: var(--bad); }
-nav { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; background: var(--top); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-nav a { flex: 1; max-width: 200px; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--soft); text-decoration: none; }
-nav a[aria-current] { color: var(--go); font-weight: 600; }
 .notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 14px; margin-bottom: 10px; border-radius: 12px; background: var(--tint); }
 .notice.bad { background: var(--bad-tint); }
 .notice span { min-width: 0; overflow-wrap: anywhere; }
-#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 420px; margin: auto; padding: 12px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); }
+#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); width: fit-content; max-width: 420px; margin: auto; padding: 12px 18px; border-radius: 22px; background: var(--ink); color: var(--bg); }
 #toast.bad { background: var(--bad); color: var(--top); }
 
 /* controls */
@@ -56,7 +57,6 @@ nav a[aria-current] { color: var(--go); font-weight: 600; }
 .btn.small { min-height: 44px; padding: 6px 12px; font-size: 14px; flex: none; }
 .field { display: block; margin-bottom: 14px; font-size: 14px; color: var(--soft); }
 .field input, .field select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--top); color: var(--ink); font-size: 16px; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 /* voice notes */
 #filter { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 8px; scrollbar-width: none; }
@@ -90,6 +90,7 @@ h2.title { font-size: 14px; font-weight: 600; color: var(--soft); margin: 22px 0
 .group > * + * { border-top: 1px solid var(--line); }
 .line { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 60px; }
 button.line { border: 0; background: none; text-align: left; }
+a.line { color: inherit; text-decoration: none; }
 .group > button.line + button.line { border-top: 1px solid var(--line); }
 .line > .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .line .soft { display: block; }
@@ -108,21 +109,20 @@ summary { cursor: pointer; min-height: 36px; display: flex; align-items: center;
 summary::-webkit-details-marker { display: none; }
 details[open] summary { margin-bottom: 10px; }
 details[open] summary svg { transform: rotate(90deg); }
-dialog { width: 100%; max-width: 640px; margin: auto auto 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; background: var(--bg); color: var(--ink); }
+dialog { width: calc(100% - 16px); max-width: 440px; margin: auto auto 8px; padding: 8px 16px 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 #person-error:not(:empty) { margin-bottom: 14px; }
-dialog h2 { font-size: 20px; margin: 0 0 14px; }
+html:has(dialog[open]) { overflow: hidden; }
+.bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bar h2 { font-size: 17px; margin: 0; outline: none; overflow-wrap: anywhere; text-align: center; }
+.text-btn { justify-self: start; min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--go); }
+.text-btn.strong { justify-self: end; font-weight: 600; }
+#remove { width: 100%; margin-top: 6px; }
 #login { padding-top: 18vh; max-width: 400px; }
 #login h1 { margin-bottom: 18px; }
 
 @media (min-width: 700px) {
-  nav { position: static; width: 100%; justify-content: start; gap: 24px; max-width: 640px; margin: auto; padding: 0 16px; background: none; }
-  nav a { flex: none; flex-direction: row; gap: 8px; min-height: 48px; font-size: 15px; border-bottom: 3px solid transparent; }
-  nav a[aria-current] { border-color: var(--go); }
-  #frame { display: flex; flex-direction: column-reverse; }
-  #app { width: 100%; padding-bottom: 40px; }
-  #toast { bottom: 24px; }
-  dialog { margin: auto; max-width: 440px; border-radius: 18px; }
+  dialog { margin: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -145,8 +145,12 @@ dialog h2 { font-size: 20px; margin: 0 0 14px; }
 <div id="frame" hidden>
   <main id="app">
     <header>
-      <h1 id="title"></h1>
+      <div>
+        <a id="back" hidden><svg aria-hidden="true"><use href="#i-next"/></svg><span></span></a>
+        <h1 id="title"></h1>
+      </div>
       <button id="link-chip" aria-live="polite"></button>
+      <a id="gear" href="#/settings" aria-label="Settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></svg></a>
     </header>
     <div id="notices"></div>
 
@@ -164,6 +168,9 @@ dialog h2 { font-size: 20px; margin: 0 0 14px; }
     </section>
 
     <section id="settings" aria-labelledby="title" hidden>
+      <div class="group">
+        <a class="line" href="#/people"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.6-3.6 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.900.8 3.100 2.500 3.500 4.900"/></svg><span class="text">People <span id="people-note" class="soft"></span></span><svg aria-hidden="true"><use href="#i-next"/></svg></a>
+      </div>
       <form id="config-form">
         <h2 class="title">Sound and sleep</h2>
         <div class="group">
@@ -187,8 +194,8 @@ dialog h2 { font-size: 20px; margin: 0 0 14px; }
       </form>
       <h2 class="title">Connections</h2>
       <div class="group">
-        <div>
-          <strong>WhatsApp</strong>
+        <div id="link">
+          <div>WhatsApp</div>
           <p id="link-text" class="soft"></p>
           <div id="code" hidden></div>
           <form id="pair-form" hidden>
@@ -198,7 +205,7 @@ dialog h2 { font-size: 20px; margin: 0 0 14px; }
           </form>
         </div>
         <div>
-          <strong>Cloud copy</strong>
+          <div>Cloud copy</div>
           <p id="archive-text" class="soft"></p>
         </div>
       </div>
@@ -215,34 +222,28 @@ dialog h2 { font-size: 20px; margin: 0 0 14px; }
       </div>
     </section>
   </main>
-
-  <nav aria-label="Pages">
-    <a href="#/notes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6.5v11M12 4v16M16 7.5v9M20 10v4"/></svg>Voice notes</a>
-    <a href="#/people"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.6-3.6 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.900.8 3.100 2.500 3.500 4.900"/></svg>People</a>
-    <a href="#/settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></svg>Settings</a>
-  </nav>
 </div>
 
 <dialog id="person" aria-labelledby="person-title">
-  <h2 id="person-title"></h2>
   <form id="person-form">
+    <div class="bar">
+      <button type="button" class="text-btn" id="cancel">Cancel</button>
+      <h2 id="person-title" tabindex="-1" autofocus></h2>
+      <button class="text-btn strong">Save</button>
+    </div>
+    <p id="person-error" class="bad" role="alert"></p>
     <input type="hidden" name="id"><input type="hidden" name="lid">
     <label class="field">Name <input name="name" maxlength="40" autocomplete="off" required></label>
     <label class="field">WhatsApp number <input type="tel" name="phone" placeholder="+91 98000 00001" autocomplete="off"></label>
     <label class="field">Button on the box <select name="slot"></select></label>
-    <p id="person-error" class="bad" role="alert"></p>
-    <div class="actions">
-      <button class="btn">Save</button>
-      <button type="button" class="btn plain" id="cancel">Cancel</button>
-      <button type="button" class="btn danger" id="remove">Remove</button>
-    </div>
+    <button type="button" class="btn danger" id="remove">Remove</button>
   </form>
 </dialog>
 <div id="toast" role="alert" hidden></div>
 
 <script>
 const $ = id => document.getElementById(id);
-const TITLES = {notes: "Voice notes", people: "People", settings: "Settings"};
+const TITLES = {notes: "Voice notes", settings: "Settings", people: "People"}, UP = {settings: "notes", people: "settings"};
 let state = null, tab = "notes", timer, toastTimer;
 
 function el(tag, cls, ...inside) {           // text goes in as text, never as HTML
@@ -426,7 +427,7 @@ function showNotices() {
   const down = {unlinked: "WhatsApp isn't linked, so nothing can be sent or received.", broken: "WhatsApp can't start, so nothing can be sent or received."}[state.link.state];
   if (!changed("notices", [down, state.strangers, tab])) return;
   const all = [];
-  if (down && tab !== "settings") all.push(el("div", "notice bad", el("span", "", down), button(state.link.state === "unlinked" ? "Link it" : "See why", "danger small", () => location.hash = "/settings")));
+  if (down && tab !== "settings") all.push(el("div", "notice bad", el("span", "", down), button(state.link.state === "unlinked" ? "Link it" : "See why", "danger small", () => openLink())));
   if (tab === "notes") for (const s of state.strangers)
     all.push(el("div", "notice", el("span", "", `${nameOf(s)} sent ${count(s.count)} but isn't on the box.`), button("Add", "small", () => addStranger(s))));
   $("notices").replaceChildren(...all);
@@ -436,6 +437,7 @@ function showNotices() {
 function line(start, title, note, end) { return [start, el("span", "text", title, el("span", "soft", note)), end]; }
 function showPeople() {
   if (!changed("people", [state.people, state.strangers])) return;
+  $("people-note").textContent = state.people.map(p => p.name).join(", ") || "Add the first person";
   $("people-list").replaceChildren(...state.people.map(p => {
     const b = el("button", "line", ...line(el("span", "key", p.slot + 1), p.name, p.phone || "Number not known", icon("next")));
     b.setAttribute("aria-label", `Edit ${p.name}, button ${p.slot + 1}`); b.onclick = () => openPerson(p);
@@ -456,6 +458,7 @@ function openPerson(p) {
   if (p.slot !== undefined) f.slot.value = p.slot;
   $("remove").hidden = p.id === undefined; $("person-error").textContent = "";
   $("person").showModal();
+  if (p.id === undefined) (p.name ? f.phone.value || p.lid ? $("person-title") : f.phone : f.name).focus();   // no keyboard when only looking
 }
 
 // settings
@@ -465,6 +468,8 @@ function showConfig() {
   for (const q of f.querySelectorAll(".quiet")) q.hidden = !state.config.quiet_enabled;
 }
 const fill = i => i.type === "checkbox" ? i.checked = state.config[i.name] : i.value = state.config[i.name];
+// Typing replaces the old number. A phone puts the cursor beside it, and 2 would become 92.
+$("config-form").addEventListener("focusin", e => { if (e.target.type === "number") setTimeout(() => e.target.select()); });
 $("config-form").addEventListener("change", async e => {
   const i = e.target;
   if (!i.checkValidity()) {
@@ -476,13 +481,22 @@ $("config-form").addEventListener("change", async e => {
 });
 
 // moving around
+const trail = [], spots = {};                // the screens behind this one, and how far down each was
+let aim = null;
+history.scrollRestoration = "manual";
 function go() {
   const to = location.hash.slice(2);         // "#/people", so that the browser does not scroll to it
+  if (trail.length) spots[tab] = scrollY;
   tab = TITLES[to] ? to : "notes";
+  const back = trail.at(-2) === tab;
+  back ? trail.pop() : trail.push(tab);
   if (tab !== "notes") stop();
   for (const t in TITLES) $(t).hidden = t !== tab;
-  for (const a of document.querySelectorAll("nav a")) a.hash === "#/" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
-  $("title").textContent = TITLES[tab]; scrollTo(0, 0);
+  $("title").textContent = TITLES[tab];
+  $("back").hidden = !UP[tab]; $("gear").hidden = $("link-chip").hidden = tab !== "notes";
+  if (UP[tab]) { $("back").href = "#/" + UP[tab]; $("back").lastChild.textContent = TITLES[UP[tab]]; }
+  scrollTo(0, back ? spots[tab] || 0 : 0);
+  if (aim) { $(aim).scrollIntoView({block: "center"}); aim = null; }
   if (state) { showNotices(); if (tab === "notes") loadNotes().catch(() => {}); }
 }
 async function refresh() {
@@ -514,7 +528,9 @@ $("remove").onclick = async () => {
   const f = $("person-form");
   if (confirm(`Remove ${f.name.value}? The box will stop sending and playing their messages. Their voice notes stay in the log.`) && await send("remove", {id: +f.id.value}, "Removed")) $("person").close();
 };
-$("link-chip").onclick = () => location.hash = "/settings";
+$("back").onclick = e => { if (trail.at(-2) === UP[tab]) { e.preventDefault(); history.back(); } };
+const openLink = () => { aim = "link"; location.hash = "/settings"; };
+$("link-chip").onclick = openLink;
 const loadOlder = () => loadNotes(true).catch(() => {});
 $("older").onclick = loadOlder;
 new IntersectionObserver(seen => seen[0].isIntersecting && loadOlder(), {rootMargin: "400px"}).observe($("older"));

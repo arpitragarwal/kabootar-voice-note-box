@@ -48,7 +48,19 @@ step "Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get -q update
 apt-get -qy install --no-install-recommends \
-    alsa-utils avahi-daemon ca-certificates curl libportaudio2 procps python3-venv rclone ${packages[@]+"${packages[@]}"}
+    alsa-utils avahi-daemon ca-certificates curl iw libportaudio2 procps python3-venv rclone ${packages[@]+"${packages[@]}"}
+
+step "Keeping the Wi-Fi awake"
+# With power saving on, the Pi can browse but misses phones that try to reach it.
+install -d -m 755 /etc/NetworkManager/conf.d
+printf '[connection]\nwifi.powersave = 2\n' > /etc/NetworkManager/conf.d/zz-kabootar.conf
+systemctl reload NetworkManager || true
+for w in /sys/class/net/*/wireless; do
+    [ -e "$w" ] || continue
+    w=$(basename "$(dirname "$w")")
+    iw dev "$w" set power_save off || true      # until the next restart, when the file above does it
+    echo "  $w: $(iw dev "$w" get power_save || true)"
+done
 
 step "Preparing the box's own account and folders"
 id boxd >/dev/null 2>&1 ||

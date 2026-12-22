@@ -64,7 +64,7 @@ Everything has a fixed place on the Pi:
 One command on the Mac, `deploy/install.sh`, does both:
 
 1. It copies the code to the Pi over SSH. Only the `boxd` and `deploy` folders go, never recordings or keys from the Mac.
-2. On the Pi, it installs what's needed. wacli is downloaded once and must match a known checksum.
+2. On the Pi, it installs what's needed. wacli is downloaded once and must match a known checksum. It also turns off Wi-Fi power saving, which can keep phones from reaching the settings page.
 3. It tests the new version next to the running one. If a part fails, it stops there and the old version keeps running.
 4. It swaps in the new version and starts it. The first time, it also shows the settings password.
 
@@ -155,7 +155,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 ### Settings page
 
-[`settings.py`](boxd/settings.py) serves the page, and [`settings.html`](boxd/settings.html) is the page itself, made for a phone. It opens on the log of every voice note, with People and Settings one tap away. Parents can:
+[`settings.py`](boxd/settings.py) serves the page, and [`settings.html`](boxd/settings.html) is the page itself, made for a phone. It opens on the log of every voice note. Settings is one tap away, and People is inside it. Parents can:
 
 - see every voice note both ways, for everyone or one person, back to the first
 - listen to any of them. This changes nothing on the box: his light stays on, and the sender gets no blue ticks
