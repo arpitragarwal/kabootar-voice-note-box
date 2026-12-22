@@ -3,10 +3,15 @@
 `press`, `release` and `tick` must all be called from one thread.
 
 `audio` provides: play(path), chime(name), playing(), start_recording(path),
-recording() -> RecStatus, stop_recording(keep) -> bool.
+recording() -> RecStatus, stop_recording(keep) -> bool. `play` raises
+SpeakerFailed if the message is fine but could not be heard.
 """
 from datetime import datetime
 from enum import Enum
+
+
+class SpeakerFailed(Exception):
+    pass
 
 
 class State(str, Enum):
@@ -124,6 +129,9 @@ class Controller:
         try:
             self.audio.play(row["path"])
             self.state = State.PLAYING
+        except SpeakerFailed as e:
+            self.log(f"speaker failed: {e}")     # the message stays waiting, with its light on
+            self._idle()
         except Exception as e:
             self.log(f"cannot play message {row['id']}: {e}")
             if self._queue_mode:

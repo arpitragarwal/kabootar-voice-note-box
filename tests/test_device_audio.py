@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from boxd.audio import RATE, DeviceAudio
+from boxd.audio import RATE, DeviceAudio, find_device, resample
 from boxd.config import Config
+from boxd.controller import SpeakerFailed
 
 
 @pytest.fixture
@@ -15,8 +16,8 @@ def sd(monkeypatch):
     fake = SimpleNamespace(stream=SimpleNamespace(active=True), played=None, mic=None)
 
     class InputStream:
-        def __init__(self, callback, **_):
-            self.callback, self.open = callback, True
+        def __init__(self, callback, device=None, **_):
+            self.callback, self.open, self.device = callback, True, device
             fake.mic = self
 
         def start(self): pass
@@ -24,7 +25,12 @@ def sd(monkeypatch):
         def close(self): self.open = False
 
     fake.InputStream = InputStream
-    fake.play = lambda data, rate, device=None: setattr(fake, "played", (data, rate))
+    fake.play = lambda data, rate, device=None: setattr(fake, "played", (data, rate, device))
+    # Like the real library: a device plugged in later is unseen until it starts again.
+    fake.plugged_in, fake.seen = [], []
+    fake.query_devices = lambda: fake.seen
+    fake.stop = fake._terminate = lambda: None
+    fake._initialize = lambda: setattr(fake, "seen", list(fake.plugged_in))
     fake.get_stream = lambda: fake.stream
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     return fake
@@ -60,3 +66,44 @@ def test_missing_speaker_does_not_break_chimes(sd):
     audio = DeviceAudio(Config())
     audio.chime("sent")
     assert not audio.playing()
+
+
+def device(name, ins=0, outs=0):
+    return {"name": name, "max_input_channels": ins, "max_output_channels": outs}
+
+
+HDMI = device("vc4-hdmi-0: MAI PCM i2s-hifi-0 (hw:0,0)", outs=8)
+MIC = device("USB PnP Sound Device: Audio (hw:2,0)", ins=1, outs=2)     # has a headphone socket
+SPEAKER = device("UACDemoV1.0: USB Audio (hw:3,0)", outs=2)
+
+
+def test_picks_the_usb_mic_and_speaker():
+    sd = SimpleNamespace(query_devices=lambda: [HDMI, MIC, SPEAKER])
+    assert (find_device(sd, "input", "USB"), find_device(sd, "output", "usb")) == (1, 2)
+    assert find_device(sd, "output", "PnP") == 1
+    sd.query_devices = lambda: [HDMI]
+    with pytest.raises(LookupError):
+        find_device(sd, "output", "USB")
+
+
+def test_finds_devices_plugged_in_after_starting(sd, tmp_path):
+    sf.write(str(tmp_path / "a.wav"), np.full(4800, 0.1), RATE)
+    audio = DeviceAudio(Config(), "USB", "USB")
+    with pytest.raises(LookupError):
+        audio.start_recording(tmp_path / "a.flac")
+    assert not list(tmp_path.glob("*.part"))
+    with pytest.raises(SpeakerFailed):
+        audio.play(tmp_path / "a.wav")
+    assert not audio.playing()
+    sd.plugged_in = [HDMI, MIC, SPEAKER]
+    audio.play(tmp_path / "a.wav")
+    audio.start_recording(tmp_path / "a.flac")
+    assert (sd.played[2], sd.mic.device) == (2, 1)
+
+
+@pytest.mark.parametrize("rate", [16000, 24000, 44100, 48000])
+def test_plays_everything_at_one_rate(rate):
+    def tone(r):
+        return np.sin(2 * np.pi * 440 * np.arange(r) / r).astype(np.float32)
+    out = resample(tone(rate), rate)
+    assert out.dtype == np.float32 and np.allclose(out, tone(RATE), atol=1e-3)

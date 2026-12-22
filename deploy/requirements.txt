@@ -1,0 +1,6 @@
+# Exactly what the tests ran with. Every one has a ready-made build for the Pi (Python 3.13).
+cffi==2.1.1
+numpy==2.5.5
+pycparser==3.12
+sounddevice==0.5.6
+soundfile==0.14.0

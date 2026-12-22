@@ -1,0 +1,32 @@
+[Unit]
+Description=Kabootar voice-note box
+# Does not wait for Wi-Fi: he can play and record without it.
+After=network.target sound.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+User=boxd
+SupplementaryGroups=audio
+WorkingDirectory=/opt/kabootar/app
+StateDirectory=kabootar
+StateDirectoryMode=0700
+EnvironmentFile=-/etc/kabootar.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/kabootar/venv/bin/python -m boxd --data /var/lib/kabootar --wacli /opt/kabootar/wacli
+# After a crash, or when the box goes a minute without a sign of life.
+Restart=always
+RestartSec=5
+WatchdogSec=60
+# The box stops wacli itself, so only the box is asked to stop.
+KillMode=mixed
+TimeoutStopSec=40
+
+# It can change its own data and nothing else on the Pi.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

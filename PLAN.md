@@ -22,6 +22,7 @@ USB speaker ───────┘   buttons, audio, queues  <──> WhatsApp
 | Sound | The Pi 5 has no analogue audio output, so the speaker must be USB. The proposal already assumes that. |
 | Power | Without a 5V/5A supply, all USB ports share 600 mA; with one, 1.6 A. Use the official 27W supply so the speaker and mic have headroom. |
 | Buttons | The Pi 5 can run extra I2C buses. Each 4-button board gets its own bus, so the second board needs **no trace cut and no $6.95 adapter**. |
+| Clock | It has no battery, so after a power cut with no Wi-Fi the time is behind until Wi-Fi returns, and quiet hours shift with it. The Pi 5 has a socket for a small clock battery if this matters. |
 | Heat | It will sit in a closed box, so plan for vents and probably the active cooler. Measure before sealing. |
 
 Button board wiring (3.3 V, no solder, STEMMA QT to female-socket cables):
@@ -58,6 +59,7 @@ It releases often and we read its database, so `boxd` refuses any other version.
 | `audio` | Records, detects speech and silence, plays, plays chimes, converts formats. |
 | `transport` | What a link to relatives must do. `whatsapp` is the real one, through wacli. |
 | `box` | Puts the pieces together. |
+| `__main__` | Starts the box on the Pi, with no screen. `launch` holds what it shares with `sim`. |
 | `mailman` | Sends and receives in the background, retries when offline, ignores anyone not approved. |
 | `store` | SQLite: people, inbox, outbox, settings. Survives power cuts. |
 | `config` | Message length, messages per hour, quiet hours, volume. |
@@ -82,7 +84,13 @@ Nothing is deleted from the box yet. At 30 messages of 15 seconds a day, a 32 GB
 
 ### 5. Running unattended
 
-Starts on boot, restarts after a crash, and alerts a parent if WhatsApp disconnects. The alert must not depend on the box's WhatsApp link.
+*Start-up and install script built 2026-12-22 in `deploy/`. Installed and running on the Pi 5 the same day; sound and WhatsApp not tried there yet. Alerts not started.*
+
+- systemd starts the box at boot without waiting for Wi-Fi. It restarts it after a crash, or if the box gives no sign of life for a minute.
+- `deploy/install.sh` installs and updates over Wi-Fi from the Mac. It tests a new version before replacing the old one, and never touches messages or settings.
+- The box runs under its own account, `boxd`, which can change its own data and nothing else on the Pi.
+- It uses the USB mic and speaker, and finds them again if they are unplugged and put back. A message he could not hear because the speaker was missing stays waiting.
+- Still to do: alert a parent if WhatsApp disconnects. The alert must not depend on the box's WhatsApp link.
 
 ## How a press behaves
 
@@ -107,7 +115,7 @@ Two of the proposal's open questions are settled here as defaults: **press, not 
 |---|---|---|---|
 | 1 | **Box in software, on the Mac.** `boxd` with on-screen buttons, the Mac's mic and speaker, and fake relatives. *Built 2026-12-21; still to try with a real voice* | Nothing | Every row in the table above works and is tested |
 | 2 | **Real WhatsApp, from the Mac.** *Software built 2026-12-21; the live test waits for the SIM, ordered the same day* | Box number on the spare phone; Arpit's own WhatsApp plays the relative | Voice notes go both ways; ticks, identity matching and offline catch-up checked |
-| 3 | **Move to the Pi 5** | Pi, SD card, supply, USB mic and speaker | Starts on boot and recovers from pulled power and lost Wi-Fi |
+| 3 | **Move to the Pi 5.** *Installed and running 2026-12-22; pulled power, lost Wi-Fi and sound still to test* | Pi, SD card, supply; then USB mic and speaker | Starts on boot and recovers from pulled power and lost Wi-Fi |
 | 4 | **One real button** | 1 board, 1 button, cables | Press works, and the light is bright enough. Then buy the rest |
 | 5 | **Archive, settings page, alerts.** *Archive and settings page built 2026-12-21; alerts not started* | Google Drive sign-in | Set up entirely from a phone browser |
 | 6 | **Case and full set of buttons** | Remaining parts, box | Screwed shut, no reachable small parts, temperature OK |
@@ -115,16 +123,16 @@ Two of the proposal's open questions are settled here as defaults: **press, not 
 
 Live checks for milestone 2: linking by code; a voice note each way that shows as a voice note; grey ticks on arrival and blue ones only after he listens; the hidden ID matched to the right person; Wi-Fi off and on in both directions; a relative the box has never heard from first.
 
-Milestone 2 is the one that could sink the project, so buy nothing beyond the number until it passes.
+Milestone 2 is the one that could sink the project, so buy nothing beyond the number until it passes. The one exception is a microSD card: with it the Pi install can be tried now, using the pretend mic and speaker.
 
 ## Shopping list
 
 **Now**
 - ~~Prepaid US line or eSIM for the box's number.~~ Ordered 2026-12-21. It must pass WhatsApp verification; never use a family member's number.
+- 32 GB microSD card, if there isn't one. The power supply is on hand; check its label says 5V/5A (27W)
 
 **After milestone 2**
-- 32 GB microSD card, if there isn't one. The power supply is on hand; check its label says 5V/5A (27W)
-- USB mic and USB speaker
+- USB mic and USB speaker that work at 48 kHz, as most do
 - [4-button board](https://www.adafruit.com/product/5296), $9.95. Out of stock at Adafruit on Dec 21; its page links to DigiKey
 - One [60 mm LED button](https://www.adafruit.com/product/1190), $5.95, in stock
 - [Quick-connect button cables](https://www.adafruit.com/product/3838), and one STEMMA QT to female-socket cable per board

@@ -65,6 +65,15 @@ def last_json(text):
     return None
 
 
+def wacli_version(wacli):
+    """Such as "0.29.0", or None if it does not run."""
+    try:
+        said = subprocess.run([str(wacli), "--version"], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return (said.stdout.split() or [None])[-1]
+
+
 class WhatsApp:
     def __init__(self, folder: Path, wacli: Path = DEFAULT_WACLI, log=print, clock=time.time):
         self.folder, self.wacli, self.log, self.clock = Path(folder), Path(wacli), log, clock
@@ -157,15 +166,10 @@ class WhatsApp:
                 self._wake.wait(pause)
 
     def _right_version(self):
-        try:
-            found = subprocess.run([str(self.wacli), "--version"], capture_output=True, text=True,
-                                   timeout=20).stdout.split()
-        except (OSError, subprocess.TimeoutExpired):
-            found = []
-        if found[-1:] == [VERSION]:
+        found = wacli_version(self.wacli)
+        if found == VERSION:
             return True
-        self._set("broken", why=f"needs wacli {VERSION}, found {found[-1] if found else 'none'}"
-                                f" at {self.wacli}")
+        self._set("broken", why=f"needs wacli {VERSION}, found {found or 'none'} at {self.wacli}")
         return False
 
     def _sync(self):

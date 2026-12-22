@@ -30,6 +30,18 @@ def _hash(password, salt):
     return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
 
 
+def _save_password(store, password):
+    salt = secrets.token_hex(16)
+    store.save_setting("password", {"salt": salt, "hash": _hash(password, salt)})
+
+
+def new_password(store):
+    password = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789")
+                                for _ in range(4)) for _ in range(3))
+    _save_password(store, password)
+    return password
+
+
 def clean_phone(text):
     text = str(text).strip()
     digits = re.sub(r"[\s().-]", "", text)
@@ -50,14 +62,11 @@ class Settings:
         return None if self.store.setting("password") else self.new_password()
 
     def new_password(self):
-        password = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789")
-                                    for _ in range(4)) for _ in range(3))
-        self._save_password(password)
+        password = new_password(self.store)
+        self._sign_everyone_out()
         return password
 
-    def _save_password(self, password):
-        salt = secrets.token_hex(16)
-        self.store.save_setting("password", {"salt": salt, "hash": _hash(password, salt)})
+    def _sign_everyone_out(self):
         with self._lock:
             self._sessions.clear()
 
@@ -158,7 +167,8 @@ class Settings:
         self._check(body["old"])
         if not 10 <= len(str(body["new"])) <= 200:
             raise Refused("Use at least 10 characters.")
-        self._save_password(str(body["new"]))
+        _save_password(self.store, str(body["new"]))
+        self._sign_everyone_out()
 
     def _make_server(self, host, port):
         settings = self

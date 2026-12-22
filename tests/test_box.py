@@ -6,7 +6,7 @@ import soundfile as sf
 
 from boxd.audio import RATE, SilentAudio, make_voice_note
 from boxd.config import Config
-from boxd.controller import Controller, State
+from boxd.controller import Controller, SpeakerFailed, State
 from boxd.mailman import Mailman
 from boxd.store import Store
 from boxd.transport import Incoming, NotSent, Offline, Rejected, Unsure
@@ -184,6 +184,20 @@ def test_broken_message_is_skipped(rig):
     rig.tap(0)
     rig.run(2)
     assert good in rig.audio.log and rig.c.lights() == {}
+
+
+def test_message_waits_while_the_speaker_is_missing(rig):
+    a, play = rig.arrives(rig.gran), rig.audio.play
+    def broken(path):
+        raise SpeakerFailed("unplugged")
+    rig.audio.play = broken
+    rig.tap(0)
+    rig.run(1)
+    assert rig.c.state is State.IDLE and rig.c.lights() == {0: "on"}
+    rig.audio.play = play
+    rig.tap(0)
+    rig.run(2)
+    assert a in rig.audio.log and rig.c.lights() == {}
 
 
 def test_hold_replays_last_message_and_sends_nothing(rig):

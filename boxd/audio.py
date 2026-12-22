@@ -1,11 +1,13 @@
 """Sound in and out, and conversion to WhatsApp's voice-note format."""
 import os
 import queue
+import time
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
+from .controller import SpeakerFailed
 from .speech import RecStatus, SpeechDetector
 
 RATE = 48000
@@ -42,6 +44,14 @@ def load_mono(path):
     if not len(data):
         raise ValueError("empty audio file")
     return data.mean(axis=1), rate
+
+
+def resample(data, rate):
+    """To RATE. USB speakers often refuse the 16 kHz that some phones record at."""
+    if rate == RATE:
+        return data
+    n = max(1, round(len(data) * RATE / rate))
+    return np.fft.irfft(np.fft.rfft(data), n).astype(np.float32) * (n / len(data))
 
 
 def level_out(data):
@@ -91,28 +101,80 @@ class _Recording:
         return keep
 
 
-class DeviceAudio:
-    """The real microphone and speaker."""
+def find_device(sd, kind, name):
+    """The number of the first `kind` ("input" or "output") device with `name` in its name.
 
-    def __init__(self, cfg, input_device=None, output_device=None):
+    USB mics often have a headphone socket, so one that does only this is preferred.
+    """
+    other = "output" if kind == "input" else "input"
+    fits = [(d[f"max_{other}_channels"] > 0, i) for i, d in enumerate(sd.query_devices())
+            if name.lower() in d["name"].lower() and d[f"max_{kind}_channels"] > 0]
+    if not fits:
+        raise LookupError(f"no {'microphone' if kind == 'input' else 'speaker'} with "
+                          f"\"{name}\" in its name is plugged in")
+    return min(fits)[1]
+
+
+def describe_device(kind, name):
+    """(whether it can be used, one line about it)"""
+    label = "mic" if kind == "input" else "speaker"
+    try:
+        import sounddevice as sd
+        device = find_device(sd, kind, name)
+        try:
+            getattr(sd, f"check_{kind}_settings")(device=device, channels=1, dtype="float32", samplerate=RATE)
+        except Exception as e:
+            return False, f"{label}: {sd.query_devices(device)['name']} does not work at {RATE} Hz: {e}"
+        return True, f"{label}: {sd.query_devices(device)['name']}"
+    except Exception as e:
+        return False, f"{label}: {e}"
+
+
+class DeviceAudio:
+    """The real microphone and speaker.
+
+    `mic` and `speaker` are part of a device's name. Without one, the system's
+    default is used, which on a Pi can be a screen that is not there.
+    """
+
+    def __init__(self, cfg, mic=None, speaker=None):
         import sounddevice
         self.sd, self.cfg = sounddevice, cfg
-        self.input_device, self.output_device = input_device, output_device
+        self.names = {"input": mic, "output": speaker}
         self._blocks = queue.SimpleQueue()
         self._rec = self._in = self._out = None
 
-    def _start_output(self, data, rate):
+    def _use(self, kind, start):
+        """start(device), looking again at what is plugged in if that fails."""
+        name = self.names[kind]
+        if not name:
+            return start(None)
+        try:
+            return start(find_device(self.sd, kind, name))
+        except Exception:
+            # The sound library only looks when it starts. Nothing may be playing meanwhile.
+            self._out = None
+            self.sd.stop()
+            self.sd._terminate()
+            self.sd._initialize()
+            return start(find_device(self.sd, kind, name))
+
+    def _start_output(self, data):
         self._out = None
-        self.sd.play(np.clip(data * self.cfg.volume, -1, 1), rate, device=self.output_device)
+        data = np.clip(data * self.cfg.volume, -1, 1)
+        self._use("output", lambda device: self.sd.play(data, RATE, device=device))
         self._out = self.sd.get_stream()
 
     def play(self, path):
-        data, rate = load_mono(path)
-        self._start_output(level_out(data), rate)
+        data = level_out(resample(*load_mono(path)))
+        try:
+            self._start_output(data)
+        except Exception as e:
+            raise SpeakerFailed(e) from e
 
     def chime(self, name):
         try:
-            self._start_output(CHIMES[name], RATE)
+            self._start_output(CHIMES[name])
         except Exception as e:   # a lost speaker must not stop a message sending
             print(f"speaker failed: {e}")
 
@@ -122,11 +184,15 @@ class DeviceAudio:
     def start_recording(self, path):
         self._blocks = blocks = queue.SimpleQueue()
         rec = _Recording(path)
-        try:
+
+        def start(device):
             self._in = self.sd.InputStream(
-                samplerate=RATE, channels=1, dtype="float32", device=self.input_device,
+                samplerate=RATE, channels=1, dtype="float32", device=device,
                 callback=lambda data, *_: blocks.put(data[:, 0].copy()))
             self._in.start()
+
+        try:
+            self._use("input", start)
         except Exception:
             rec.finish(keep=False)
             raise
@@ -189,3 +255,10 @@ class SilentAudio:
         self.recording()
         rec, self._rec = self._rec, None
         return rec.finish(keep)
+
+
+def pretend_audio(_cfg):
+    """For trying the box with no mic or speaker: he always "talks" for 3 seconds."""
+    audio = SilentAudio(time.monotonic)
+    audio.mic = _tones((300, 3.0))
+    return audio

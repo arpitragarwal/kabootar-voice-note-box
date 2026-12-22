@@ -5,13 +5,9 @@
     .venv/bin/python -m boxd.sim --whatsapp   real WhatsApp
 """
 import argparse
-import errno
-import fcntl
 import json
 import shutil
-import signal
 import subprocess
-import sys
 import threading
 import time
 import uuid
@@ -19,8 +15,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .archive import Archive
-from .audio import DeviceAudio, SilentAudio, _tones, make_voice_note
+from .audio import DeviceAudio, make_voice_note, pretend_audio
 from .box import Box
+from .launch import claim, listen, run
 from .settings import Settings
 from .transport import Incoming, Offline
 from .whatsapp import DEFAULT_WACLI, WhatsApp
@@ -165,16 +162,6 @@ def make_server(box, port):
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
-def claim(data: Path):
-    """Two boxes on one folder would fight over its messages. Held until the program ends."""
-    lock = open(data / "in-use", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        sys.exit(f"A box is already running on {data}. Stop it first (Ctrl-C in its terminal).")
-    return lock
-
-
 def main():
     ap = argparse.ArgumentParser(description="Kabootar on a computer")
     ap.add_argument("--silent", action="store_true", help="no speaker, and a 3-second hum instead of the mic")
@@ -193,42 +180,21 @@ def main():
     data.mkdir(parents=True, exist_ok=True)
     lock = claim(data)  # noqa: F841
 
-    def make_audio(cfg):
-        if not args.silent:
-            return DeviceAudio(cfg)
-        audio = SilentAudio(time.monotonic)
-        audio.mic = _tones((300, 3.0))     # pretend he talks for 3 seconds
-        return audio
-
     transport = WhatsApp(data, args.wacli) if args.whatsapp else FakeRelatives(data / "incoming")
-    box = Box(data, transport, make_audio, people=() if args.whatsapp else DEMO, quiet=args.whatsapp)
+    box = Box(data, transport, pretend_audio if args.silent else DeviceAudio,
+              people=() if args.whatsapp else DEMO, quiet=args.whatsapp)
     archive = Archive(box.store, data / "archive-batch", args.archive, args.rclone)
-    try:
-        port = args.port
-        server = make_server(box, port)
-        port = args.settings_port
-        settings = Settings(box, archive, "0.0.0.0" if args.lan else "127.0.0.1", port)
-    except OSError as e:
-        if e.errno != errno.EADDRINUSE:
-            raise
-        sys.exit(f"Port {port} is already in use, probably by another box. "
-                 f"To see what it is: lsof -nP -iTCP:{port} -sTCP:LISTEN")
+    server = listen(lambda port: make_server(box, port), args.port)
+    settings = listen(lambda port: Settings(box, archive, "0.0.0.0" if args.lan else "127.0.0.1", port),
+                      args.settings_port)
     # Only now, so that a run which fails to start cannot use up the one showing.
     password = settings.new_password() if args.new_password else settings.first_password()
-    for s in (server, settings.server):
-        threading.Thread(target=s.serve_forever, daemon=True).start()
-    archive.start()
     print(f"Buttons:  http://localhost:{args.port}")
     print(f"Settings: http://localhost:{args.settings_port}" + ("  (and from this Wi-Fi)" if args.lan else ""))
     if password:
         print(f"Settings password, shown only this once: {password}")
     print("Ctrl-C to stop", flush=True)
-    signal.signal(signal.SIGTERM, lambda *_: box.stop())
-    try:
-        box.run()
-    except KeyboardInterrupt:
-        pass
-    archive.stop()
+    run(box, archive, server, settings.server)
 
 
 if __name__ == "__main__":

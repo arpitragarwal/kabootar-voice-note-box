@@ -29,4 +29,36 @@ WhatsApp goes through [wacli](https://wacli.sh) 0.29.0, exactly that version. On
     echo "133f8b6491fa23158a98dc3fffd7e380041c00342b270e3f13e19a4379f40b8e  wacli_0.29.0_darwin_arm64.tar.gz" | shasum -c
     tar -xzf wacli_0.29.0_darwin_arm64.tar.gz -C .tools/wacli-0.29.0
 
+## On the Raspberry Pi
+
+*First installed on a real Pi 5 on 2026-12-22. Sound, a pulled plug and lost Wi-Fi are still to try there.*
+
+1. With [Raspberry Pi Imager](https://www.raspberrypi.com/software/), write **Raspberry Pi OS Lite (64-bit)** to the SD card. In its settings, name the Pi `kabootar`, choose a user name, add your Wi-Fi, and turn on SSH.
+2. Put the card in the Pi, plug it in, and wait a few minutes.
+3. On the Mac, in this folder, with your user name for NAME:
+
+       deploy/install.sh NAME@kabootar.local
+
+   If the Pi has another name, such as `raspberrypi`, use that in place of `kabootar` here and below. It ends by showing the settings page's address and password. Run it again to update the Pi, or with `--new-password` if you lose the password. Messages, people and settings on the Pi are kept.
+4. Open the settings page on your phone, link WhatsApp and add people. Unlink the Mac from the box's WhatsApp first, so that only one box answers.
+
+Until the real buttons are wired, press the on-screen ones from the Mac: run this, leave it open, and go to http://localhost:8747. Buttons do nothing during quiet hours, 19:30 to 6:30 unless you change them.
+
+    ssh -L 8747:localhost:8737 NAME@kabootar.local
+
+Options such as the archive, and which mic and speaker to use, are in `/etc/kabootar.env` on the Pi. To try a Pi with no mic or speaker, set `KABOOTAR_SILENT=yes` there.
+
+To see what the box is doing:
+
+    ssh NAME@kabootar.local journalctl -u kabootar -f
+
+For the Google Drive archive (not tried yet), sign in on the Pi through the Mac's browser. The first line opens a session on the Pi and the second, run inside it, prints a link to open on the Mac. `drive.file` means the box can only see files it put there itself.
+
+    ssh -L 53682:localhost:53682 NAME@kabootar.local
+    sudo -H -u boxd rclone config create gdrive drive scope=drive.file
+
+Then set `KABOOTAR_ARCHIVE=gdrive:Kabootar` in `/etc/kabootar.env` and run `sudo systemctl restart kabootar`.
+
+## Private files
+
 Simulator recordings stay in `sim-data/`; delete that folder to start over. `whatsapp-data/` holds real messages and the box's WhatsApp keys, so keep it private.

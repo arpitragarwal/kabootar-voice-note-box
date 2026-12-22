@@ -33,11 +33,13 @@ class Box:
         self.cfg.update(changes)
         self.store.save_setting("config", self.cfg.as_dict())
 
-    def run(self):
+    def run(self, beat=lambda: None):
+        """Calls `beat` all the while, to show that it is not stuck."""
         self.transport.start()
         self.mailman.start()
         try:
             while not self._stop.is_set():
+                beat()
                 try:
                     while True:
                         kind, slot = self.events.get_nowait()
