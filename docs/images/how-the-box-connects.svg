@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="title" font-family="system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">
+  <title id="title">The box joins WhatsApp on its own number; family just uses WhatsApp</title>
+  <style>
+    .bg { fill: #ffffff }
+    text { fill: #1f1f1e }
+    .name { font-weight: 600 }
+    .line { font-size: 11.5px }
+    .note { font-size: 11.5px; fill: #5f5e5a }
+    .card { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .main { fill: #2a78d6; fill-opacity: .12; stroke: #2a78d6; stroke-width: 2 }
+    .link { fill: none; stroke: #8c8b85; stroke-width: 1.25 }
+    .head { fill: #8c8b85 }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #1c1c1b }
+      text { fill: #f2f1ec }
+      .note { fill: #b5b4ad }
+      .main { fill: #5a9ff0; stroke: #5a9ff0 }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path class="head" d="M0 0L10 5L0 10z"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="760" height="460" rx="8"/>
+  <text x="24" y="30" font-size="15" class="name">The box joins WhatsApp on its own number; family just uses WhatsApp</text>
+
+  <!-- connectors -->
+  <path class="link" d="M134 132V156" marker-end="url(#arrow)"/>
+  <path class="link" d="M244 220H290" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M470 220H516" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <path class="link" d="M380 324V268" marker-end="url(#arrow)"/>
+  <path class="link" d="M134 324V284" marker-end="url(#arrow)"/>
+  <path class="link" d="M228 156V140H626V104" marker-end="url(#arrow)"/>
+
+  <!-- cloud folder -->
+  <rect class="card" x="516" y="48" width="220" height="56" rx="8"/>
+  <text x="528" y="72" class="name">Cloud folder</text>
+  <text x="528" y="88" class="line">Every voice note, for good</text>
+
+  <!-- toddler -->
+  <rect class="card" x="24" y="92" width="220" height="40" rx="8"/>
+  <text x="134" y="116" text-anchor="middle">Toddler: press, talk, listen</text>
+
+  <!-- the box -->
+  <rect class="main" x="24" y="156" width="220" height="128" rx="8"/>
+  <text x="36" y="180" class="name">The box</text>
+  <text x="36" y="196" class="line">One photo button per person</text>
+  <text x="36" y="212" class="line">Lights show who wrote</text>
+  <text x="36" y="228" class="line">Microphone and speaker</text>
+  <text x="36" y="244" class="line">Raspberry Pi with our software</text>
+  <text x="36" y="260" class="line">and the wacli WhatsApp client</text>
+
+  <!-- whatsapp -->
+  <rect class="card" x="290" y="172" width="180" height="96" rx="8"/>
+  <text x="302" y="196" class="name">WhatsApp</text>
+  <text x="302" y="212" class="line">Carries voice notes</text>
+  <text x="302" y="228" class="line">between the box and</text>
+  <text x="302" y="244" class="line">each relative</text>
+
+  <!-- relatives -->
+  <rect class="card" x="516" y="164" width="220" height="112" rx="8"/>
+  <text x="528" y="188" class="name">Relatives' phones</text>
+  <text x="528" y="204" class="line">In the US and India</text>
+  <text x="528" y="220" class="line">Ordinary WhatsApp app</text>
+  <text x="528" y="236" class="line">One chat each with the box</text>
+  <text x="528" y="252" class="line">Reply with a voice note</text>
+
+  <!-- settings page -->
+  <rect class="card" x="24" y="324" width="220" height="96" rx="8"/>
+  <text x="36" y="348" class="name">Parent's settings page</text>
+  <text x="36" y="364" class="line">On the home Wi-Fi network</text>
+  <text x="36" y="380" class="line">People, buttons and photos</text>
+  <text x="36" y="396" class="line">Quiet hours and volume</text>
+
+  <!-- spare phone -->
+  <rect class="card" x="272" y="324" width="216" height="112" rx="8"/>
+  <text x="284" y="348" class="name">Spare Android phone</text>
+  <text x="284" y="364" class="line">Holds the box's own number</text>
+  <text x="284" y="380" class="line">The box links to it, like</text>
+  <text x="284" y="396" class="line">WhatsApp Web does</text>
+  <text x="284" y="412" class="line">Parents can see every chat</text>
+
+  <!-- connector labels -->
+  <text x="300" y="132" class="note">copies every voice note</text>
+  <text x="388" y="300" class="note">holds the account</text>
+  <text x="142" y="308" class="note">changes settings</text>
+</svg>

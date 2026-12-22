@@ -1,6 +1,6 @@
 # Kabootar: build plan
 
-2026-12-21. Based on the [proposal doc](https://claude.ai/artifact/CSUD2o2rJ1XcDqt6mc3vBu), changed to use the Raspberry Pi 5 already on hand.
+2026-12-21. Based on the [proposal doc](docs/proposal.md), changed to use the Raspberry Pi 5 already on hand.
 
 ## What we're building
 
