@@ -1,6 +1,6 @@
 # Kabootar
 
-Kabootar (Hindi for "pigeon") is a toddler's voice-note box: photo buttons that send and play WhatsApp voice notes. [How it works](docs/overview.md) explains what's built, with diagrams.
+Kabootar (Hindi for "pigeon") is a toddler's voice-note box: photo buttons that send and play WhatsApp voice notes. [How it works](OVERVIEW.md) explains what's built, with diagrams.
 
 Try it on a Mac with its own mic and speaker, then open http://localhost:8737:
 

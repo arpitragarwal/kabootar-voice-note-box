@@ -4,11 +4,11 @@ Kabootar is a box with one photo button per relative, for a 2–3-year-old. He p
 
 This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, but the physical buttons aren't built yet, and it hasn't been used with a real WhatsApp account. [What's left](#whats-left) has the full list.
 
-To install or run it, see the [README](../README.md). For why it's designed this way, see the [proposal](proposal.md).
+To install or run it, see the [README](README.md).
 
 ## The big picture
 
-![The whole system. On the Raspberry Pi, systemd starts boxd, which uses the mic, speaker and buttons, serves the settings page, saves to a data folder, and runs wacli for WhatsApp and rclone for Google Drive](images/system.svg)
+![The whole system. On the Raspberry Pi, systemd starts boxd, which uses the mic, speaker and buttons, serves the settings page, saves to a data folder, and runs wacli for WhatsApp and rclone for Google Drive](docs/images/system.svg)
 
 Three programs do the work on the Pi:
 
@@ -96,13 +96,13 @@ The chime in step 3 means "saved and on its way", not "delivered".
 
 ## Inside boxd
 
-![Inside boxd. The button loop, web pages, mailman and archive each run on their own and exchange work through the store. The mailman uses the WhatsApp link, which runs wacli](images/inside-boxd.svg)
+![Inside boxd. The button loop, web pages, mailman and archive each run on their own and exchange work through the store. The mailman uses the WhatsApp link, which runs wacli](docs/images/inside-boxd.svg)
 
 `boxd` is one program with several parts running side by side, so a slow upload never delays a button. They mostly don't call each other. Each writes its work to the **store**, a small database on disk, and the next part picks it up from there. That's also why pulling the plug is safe: whatever was waiting is still in the store.
 
 ### Buttons
 
-[`controller.py`](../boxd/controller.py) holds the rules for what a press does. It knows nothing about hardware, so every rule can be tested quickly.
+[`controller.py`](boxd/controller.py) holds the rules for what a press does. It knows nothing about hardware, so every rule can be tested quickly.
 
 | When | He presses | What happens |
 |---|---|---|
@@ -119,7 +119,7 @@ These are the starting values. Parents can change them on the settings page, exc
 
 ### Sound
 
-[`audio.py`](../boxd/audio.py) records and plays; [`speech.py`](../boxd/speech.py) tells talking from quiet.
+[`audio.py`](boxd/audio.py) records and plays; [`speech.py`](boxd/speech.py) tells talking from quiet.
 
 - **Hearing him talk:** it compares loudness with the room's background level over the last 3 seconds. A knock is too short to count as speech.
 - **Finding the devices:** on the Pi it looks for a USB mic and speaker, and looks again if one is unplugged and put back.
@@ -128,11 +128,11 @@ These are the starting values. Parents can change them on the settings page, exc
 
 ### Storage
 
-[`store.py`](../boxd/store.py) keeps four lists in one SQLite file, `box.db`: people, inbox, outbox and settings. The sound files sit in folders beside it. Each change is forced onto the disk before the box moves on. Nothing is deleted yet, including the messages of people who've been removed.
+[`store.py`](boxd/store.py) keeps four lists in one SQLite file, `box.db`: people, inbox, outbox and settings. The sound files sit in folders beside it. Each change is forced onto the disk before the box moves on. Nothing is deleted yet, including the messages of people who've been removed.
 
 ### Sending and receiving
 
-[`mailman.py`](../boxd/mailman.py) moves messages between the store and WhatsApp. One stuck message doesn't hold up the others. A message that fails is tried again after 30 seconds, then a minute, then two, up to an hour apart.
+[`mailman.py`](boxd/mailman.py) moves messages between the store and WhatsApp. One stuck message doesn't hold up the others. A message that fails is tried again after 30 seconds, then a minute, then two, up to an hour apart.
 
 The hard case is a lost confirmation: the Wi-Fi drops just as a message goes out, and nobody knows if it arrived. Sending again could deliver it twice, and giving up could lose it. wacli writes down each message's ID just before sending, so `boxd` can work it out:
 
@@ -146,7 +146,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 ### WhatsApp link
 
-[`whatsapp.py`](../boxd/whatsapp.py) is the only file that knows about wacli. The rest of `boxd` sees a short list of actions, defined in [`transport.py`](../boxd/transport.py), so WhatsApp could be swapped for something else without touching the rest.
+[`whatsapp.py`](boxd/whatsapp.py) is the only file that knows about wacli. The rest of `boxd` sees a short list of actions, defined in [`transport.py`](boxd/transport.py), so WhatsApp could be swapped for something else without touching the rest.
 
 - **Linking:** a parent enters the box's number on the settings page, gets a code, and types it into WhatsApp on the spare phone.
 - **Two identities:** WhatsApp knows each person by phone number and by a hidden ID. `boxd` learns both, so a message under either one reaches the right button.
@@ -154,7 +154,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 ### Settings page
 
-[`settings.py`](../boxd/settings.py) serves the page, and [`settings.html`](../boxd/settings.html) is the page itself. Parents can:
+[`settings.py`](boxd/settings.py) serves the page, and [`settings.html`](boxd/settings.html) is the page itself. Parents can:
 
 - add, change and remove people, and choose their buttons
 - add someone who has written but isn't on the box yet
@@ -165,7 +165,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 ### Archive
 
-[`archive.py`](../boxd/archive.py) copies his recordings at full quality and relatives' messages as they arrived, into one folder per month. It only adds files, and never changes or deletes any in the cloud. A message counts as archived only after rclone has compared the copy with the original.
+[`archive.py`](boxd/archive.py) copies his recordings at full quality and relatives' messages as they arrived, into one folder per month. It only adds files, and never changes or deletes any in the cloud. A message counts as archived only after rclone has compared the copy with the original.
 
 ## Safety and privacy
 
@@ -191,12 +191,12 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 | File | Job |
 |---|---|
-| [`boxd/__main__.py`](../boxd/__main__.py) | Starts the box on the Pi |
-| [`boxd/sim.py`](../boxd/sim.py) | Starts it on a Mac, with pretend relatives; also serves the on-screen buttons |
-| [`boxd/launch.py`](../boxd/launch.py) | Starting and stopping, shared by both |
-| [`boxd/box.py`](../boxd/box.py) | Puts the parts together and runs the button loop |
-| [`boxd/config.py`](../boxd/config.py) | The adjustable settings and their allowed ranges |
-| [`deploy/`](../deploy) | The install script and the systemd service |
-| [`tests/`](../tests) | Automatic tests, with stand-ins for WhatsApp, the sound devices and the cloud |
+| [`boxd/__main__.py`](boxd/__main__.py) | Starts the box on the Pi |
+| [`boxd/sim.py`](boxd/sim.py) | Starts it on a Mac, with pretend relatives; also serves the on-screen buttons |
+| [`boxd/launch.py`](boxd/launch.py) | Starting and stopping, shared by both |
+| [`boxd/box.py`](boxd/box.py) | Puts the parts together and runs the button loop |
+| [`boxd/config.py`](boxd/config.py) | The adjustable settings and their allowed ranges |
+| [`deploy/`](deploy) | The install script and the systemd service |
+| [`tests/`](tests) | Automatic tests, with stand-ins for WhatsApp, the sound devices and the cloud |
 
 The parts covered under [Inside boxd](#inside-boxd) are linked there.
