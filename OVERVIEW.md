@@ -1,8 +1,8 @@
 # How Kabootar works
 
-Kabootar is a box with one photo button per relative, for a 2–3-year-old. He presses a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
+Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
 
-This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, and it has sent and received voice notes over real WhatsApp from a Mac. The physical buttons aren't built yet, and the Pi isn't linked to WhatsApp yet. [What's left](#whats-left) has the full list.
+This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. The physical buttons aren't built yet, and it uses Bluetooth earbuds until its USB mic and speaker arrive. [What's left](#whats-left) has the full list.
 
 To install or run it, see the [README](README.md).
 
@@ -26,7 +26,7 @@ The box has its own WhatsApp number, which lives on a spare Android phone. The P
 |---|---|---|
 | Buttons and `boxd` | For now, a web page on port 8737 that only the Pi itself can open. A Mac reaches it through an SSH tunnel | Which button went down or up, and which lights are on |
 | Mic, speaker and `boxd` | USB | Sound |
-| Parent's browser and `boxd` | A web page on port 8780, on the home Wi-Fi, with a password | People, settings, recent messages, WhatsApp linking |
+| Parent's browser and `boxd` | A web page on port 8780, on the home Wi-Fi, with a password | Every voice note, people, settings, WhatsApp linking |
 | `boxd` to wacli | Starts one wacli that stays connected, and runs a short wacli command for each send, download and blue tick | Voice notes and who they go to |
 | wacli to `boxd` | Three ways: status lines as they happen, wacli's own database (which `boxd` only reads), and signed calls to a port that only the Pi can reach | Connection status, new messages, delivery receipts |
 | wacli and WhatsApp | The internet, end-to-end encrypted | Voice notes, receipts |
@@ -57,7 +57,7 @@ Everything has a fixed place on the Pi:
 | `/etc/kabootar.env` | Options: archive destination, which mic and speaker to use |
 | `/etc/systemd/system/kabootar.service` | Tells systemd how to run `boxd` |
 
-`boxd` runs under its own account, also called `boxd`, which can change its data folder and nothing else on the Pi.
+`boxd` runs under its own account, also called `boxd`, which can change its data folder and nothing else on the Pi. The one exception is the temporary earbuds mode, described in the [README](README.md), where it runs under the account signed in to the Pi's desktop.
 
 ### Installing and updating
 
@@ -76,8 +76,8 @@ One command on the Mac, `deploy/install.sh`, does both:
 
 ### From him to Grandma
 
-1. He presses Grandma's unlit button. The box beeps, the light pulses, and recording starts.
-2. Recording stops when he's been quiet for 3 seconds, presses again, or reaches 60 seconds. If he never spoke, it's thrown away.
+1. He holds Grandma's unlit button. The light pulses at once. As soon as the mic is ready, the box beeps and recording starts.
+2. It never stops while he holds the button, up to 60 seconds. After he lets go, it stops once he's been quiet for 2 seconds. If he only tapped the button, it stops after 5 seconds of quiet. If he never spoke, it's thrown away.
 3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays. From here on, a power cut can't lose it.
 4. Within about a second, `boxd` converts it to WhatsApp's voice-note format and hands it to wacli.
 5. WhatsApp confirms it, and the message is marked as sent.
@@ -107,15 +107,16 @@ The chime in step 3 means "saved and on its way", not "delivered".
 | When | He presses | What happens |
 |---|---|---|
 | Light on | That button | Plays their new messages with a ding between them, then the light goes out |
-| Light off | That button | Beeps and starts recording |
-| Recording | The same button | Stops and sends |
+| Light off | Holds that button and talks | Beeps, records for as long as he holds, and sends after 2 seconds of quiet once he lets go |
+| Light off | Taps that button, then talks | Beeps, records, and sends after 5 seconds of quiet |
+| Light off | Taps that button twice, quickly | Replays that person's last message |
+| Recording | The same button | Keeps recording, so a slip or mashing can't cut him off |
 | Recording | Another button | Nothing |
 | Playing | Any button | Nothing, so mashing can't skip a message |
-| Light off | Holds for 2 seconds without talking | Replays that person's last message |
 | Quiet hours | Any button | Nothing |
 | 30 recordings already in the past hour | An unlit button | A low "no" tone |
 
-These are the starting values. Parents can change them on the settings page, except the hold time.
+These are the starting values. Parents can change the times and limits on the settings page, except what counts as a tap (under 0.7 seconds) or a quick double tap.
 
 ### Sound
 
@@ -154,13 +155,16 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 ### Settings page
 
-[`settings.py`](boxd/settings.py) serves the page, and [`settings.html`](boxd/settings.html) is the page itself. Parents can:
+[`settings.py`](boxd/settings.py) serves the page, and [`settings.html`](boxd/settings.html) is the page itself, made for a phone. It opens on the log of every voice note, with People and Settings one tap away. Parents can:
 
+- see every voice note both ways, for everyone or one person, back to the first
+- listen to any of them. This changes nothing on the box: his light stays on, and the sender gets no blue ticks
+- see what he hasn't heard yet
+- see what didn't send, and try it again
 - add, change and remove people, and choose their buttons
 - add someone who has written but isn't on the box yet
 - set volume, quiet hours and recording limits
 - link WhatsApp, and see whether it's connected
-- see recent messages and retry failed ones
 - change the password
 
 ### Archive
@@ -178,9 +182,10 @@ In the last case, a relative whose phone was off the whole time could get the me
 ## What's left
 
 **Built, but not yet tried for real**
-- WhatsApp on the Pi. From a Mac, linking, voice notes both ways, blue ticks and lost Wi-Fi all work
 - A voice note from someone who isn't on the box
-- Sound and lost Wi-Fi on the Pi. It has come back by itself after a pulled plug, but not yet with messages waiting
+- The USB mic and speaker
+- Lost Wi-Fi on the Pi. It worked on a Mac
+- A pulled plug with messages waiting. The Pi has come back by itself after a pulled plug, but with none waiting
 - The Google Drive archive
 
 **Not built yet**

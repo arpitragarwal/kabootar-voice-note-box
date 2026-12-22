@@ -2,16 +2,16 @@
 from dataclasses import asdict, dataclass
 from datetime import datetime, time
 
-LIMITS = {"max_record_s": (10, 180), "end_silence_s": (1, 10), "no_speech_s": (3, 30),
-          "hold_replay_s": (1, 5), "max_sends_per_hour": (1, 200), "volume": (0.05, 1)}
+LIMITS = {"max_record_s": (10, 180), "release_silence_s": (0.5, 10), "tap_silence_s": (1, 15),
+          "no_speech_s": (3, 30), "max_sends_per_hour": (1, 200), "volume": (0.05, 1)}
 
 
 @dataclass
 class Config:
     max_record_s: float = 60.0      # longest single message
-    end_silence_s: float = 3.0      # quiet after talking that ends a message
+    release_silence_s: float = 2.0  # quiet that ends a message once he lets go
+    tap_silence_s: float = 5.0      # the same, if he only tapped the button
     no_speech_s: float = 6.0        # give up if he never talks
-    hold_replay_s: float = 2.0      # hold without talking to replay
     max_sends_per_hour: int = 30    # across all people
     volume: float = 0.7             # 0..1
     quiet_start: time = time(19, 30)

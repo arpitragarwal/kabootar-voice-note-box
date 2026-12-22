@@ -113,6 +113,26 @@ def test_check(boxd, tmp_path):
     assert not (tmp_path / "data").exists()
 
 
+def test_sound_test(capsys):
+    from boxd.__main__ import sound_test
+    from boxd.audio import SilentAudio, _tones
+    now = [0.0]
+    def sleep(s):
+        now[0] += s
+    audio = SilentAudio(lambda: now[0])
+    assert not sound_test(audio, lambda: now[0], sleep)
+    assert "PROBLEM: too quiet" in capsys.readouterr().out
+    audio.mic = _tones((300, 3.0))
+    assert sound_test(audio, lambda: now[0], sleep)
+    assert "GOOD: the mic heard you (loudest sound 25%" in capsys.readouterr().out
+    assert audio.log[-2:] == ["new", "test.flac"]
+    def unplugged(path):
+        raise OSError("gone")
+    audio.start_recording = unplugged
+    assert not sound_test(audio, lambda: now[0], sleep)
+    assert "The mic does not work: gone" in capsys.readouterr().out
+
+
 def test_the_install_script_matches_the_code():
     script = (DEPLOY / "on-pi.sh").read_text()
     assert re.search(r"^wacli=(\S+)", script, re.M)[1] == whatsapp.VERSION

@@ -130,10 +130,6 @@ class Store:
     def set_ticked(self, inbox_id):
         self._run("UPDATE inbox SET ticked=1 WHERE id=?", inbox_id)
 
-    def inbox(self, limit=20):
-        return self._all("SELECT i.*, p.name FROM inbox i JOIN people p ON p.id=i.person_id "
-                         "ORDER BY i.sent_at DESC, i.id DESC LIMIT ?", limit)
-
     def next_unplayed(self, person_id):
         return self._one("SELECT * FROM inbox WHERE person_id=? AND played_at IS NULL "
                          "AND failed=0 ORDER BY sent_at, id LIMIT 1", person_id)
@@ -197,9 +193,28 @@ class Store:
         return self._all("SELECT o.*, p.name FROM outbox o JOIN people p ON p.id=o.person_id "
                          "ORDER BY o.id DESC LIMIT ?", limit)
 
-    def outgoing_file(self, outbox_id):
-        row = self._one("SELECT path FROM outbox WHERE id=?", outbox_id)
+    # both ways, for parents
+    def log(self, limit=40, person_id=None, before=None):
+        """Newest first. `before` is the (at, way, id) of the last row already shown."""
+        at, way, row_id = before or (None, None, None)
+        return self._all(
+            "SELECT * FROM ("
+            "SELECT 'to' way, o.id, o.person_id person, p.name, o.path, o.created_at at, o.status, "
+            "o.error why, NULL heard_at FROM outbox o JOIN people p ON p.id=o.person_id UNION ALL "
+            "SELECT 'from', i.id, i.person_id, p.name, i.path, i.sent_at, CASE WHEN i.failed THEN "
+            "'unplayable' WHEN i.played_at IS NULL THEN 'waiting' ELSE 'heard' END, NULL, i.played_at "
+            "FROM inbox i JOIN people p ON p.id=i.person_id) "
+            "WHERE (?1 IS NULL OR person=?1) AND (?2 IS NULL OR (at, way, id) < (?2, ?3, ?4)) "
+            "ORDER BY at DESC, way DESC, id DESC LIMIT ?5", person_id, at, way, row_id, limit)
+
+    def log_file(self, way, row_id):
+        row = self._one(f"SELECT path FROM {'outbox' if way == 'to' else 'inbox'} WHERE id=?", row_id)
         return row["path"] if row else None
+
+    def removed_people(self):
+        """Those whose messages are still in the log."""
+        return self._all("SELECT id, name FROM people WHERE slot<0 AND (id IN (SELECT person_id FROM inbox) "
+                         "OR id IN (SELECT person_id FROM outbox)) ORDER BY name")
 
     # archive
     def unarchived(self, limit=200):

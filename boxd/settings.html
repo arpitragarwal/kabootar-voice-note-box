@@ -2,129 +2,270 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kabootar settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f6f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111716" media="(prefers-color-scheme: dark)">
+<title>Kabootar</title>
 <style>
-:root { color-scheme: light; --ink: #1d2b2a; --soft: #5a6866; --line: #dde3e1; --go: #1d5c50; --bad: #a32a1c; }
+:root {
+  color-scheme: light dark;
+  --bg: #f4f6f5; --top: #fff; --ink: #17211f; --soft: #586663; --line: #dce2e0; --field: #84908d;
+  --go: #1d5c50; --on-go: #fff; --tint: #e0ebe8;
+  --lamp: #f0a020; --lamp-ink: #8f4e00; --bad: #a32a1c; --bad-tint: #fbe9e6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111716; --top: #1b2321; --ink: #e9efed; --soft: #a3b1ae; --line: #2d3836; --field: #6f7d7a;
+    --go: #82cdb9; --on-go: #0d2620; --tint: #24352f;
+    --lamp: #f5b041; --lamp-ink: #f5b95a; --bad: #ff9f90; --bad-tint: #3a211d;
+  }
+}
 * { box-sizing: border-box; }
-body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 16px; background: #eef1f0; color: var(--ink); }
-main { max-width: 620px; margin: auto; }
-h1 { font-size: 22px; margin: 4px 0 12px; }
-h2 { font-size: 17px; margin: 0 0 10px; }
-section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
 [hidden] { display: none !important; }
-label { display: block; margin-bottom: 10px; font-size: 14px; color: var(--soft); }
-label.tick { display: flex; gap: 10px; align-items: center; font-size: 16px; color: var(--ink); min-height: 32px; }
-input, select, button { font: inherit; }
-input:not([type=checkbox]):not([type=range]), select { display: block; width: 100%; min-height: 44px; padding: 8px 10px; margin-top: 4px; border: 1px solid #87918f; border-radius: 8px; background: #fff; color: var(--ink); }
-input[type=range] { display: block; width: 100%; height: 32px; accent-color: var(--go); }
-input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--go); }
-button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--go); border-radius: 8px; background: var(--go); color: #fff; cursor: pointer; }
-button.quiet { background: #fff; color: var(--go); }
-button.danger { background: #fff; color: var(--bad); border-color: var(--bad); }
-:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
-.row:first-child { border-top: 0; }
-.row > :first-child { min-width: 0; overflow-wrap: anywhere; }
-.row button { flex: none; }
+body { font: 16px/1.4 system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--ink); -webkit-text-size-adjust: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #3b82f6; outline-offset: 2px; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .soft { color: var(--soft); font-size: 14px; }
 .bad { color: var(--bad); }
-.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+p { margin: 0; }
+
+/* frame */
+#app, #login { max-width: 640px; margin: auto; padding: 0 16px; }
+#app { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+header { display: flex; align-items: center; justify-content: space-between; padding: 14px 0 10px; }
+h1 { font-size: 22px; margin: 0; }
+#link-chip { display: flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; color: var(--soft); font-size: 14px; }
+#link-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #2f9e6e; }
+#link-chip.bad { color: var(--bad); }
+#link-chip.bad::before { background: var(--bad); }
+nav { position: fixed; z-index: 2; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; background: var(--top); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav a { flex: 1; max-width: 200px; min-height: 60px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; color: var(--soft); text-decoration: none; }
+nav a[aria-current] { color: var(--go); font-weight: 600; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 14px; margin-bottom: 10px; border-radius: 12px; background: var(--tint); }
+.notice.bad { background: var(--bad-tint); }
+.notice span { min-width: 0; overflow-wrap: anywhere; }
+#toast { position: fixed; z-index: 3; left: 16px; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); max-width: 420px; margin: auto; padding: 12px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); }
+#toast.bad { background: var(--bad); color: var(--top); }
+
+/* controls */
+.btn { min-height: 44px; padding: 8px 16px; border: 1px solid var(--go); border-radius: 10px; background: var(--go); color: var(--on-go); font-weight: 600; }
+.btn.plain { background: none; color: var(--go); }
+.btn.danger { background: none; color: var(--bad); border-color: var(--bad); }
+.btn.small { min-height: 44px; padding: 6px 12px; font-size: 14px; flex: none; }
+.field { display: block; margin-bottom: 14px; font-size: 14px; color: var(--soft); }
+.field input, .field select { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 8px 12px; border: 1px solid var(--field); border-radius: 10px; background: var(--top); color: var(--ink); font-size: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* voice notes */
+#filter { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 8px; scrollbar-width: none; }
+#filter::-webkit-scrollbar { display: none; }
+#filter button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--top); }
+#filter button[aria-pressed=true] { background: var(--go); border-color: var(--go); color: var(--on-go); }
+.day { position: sticky; top: 0; z-index: 1; margin: 0 -16px; padding: 10px 16px 6px; background: var(--bg); font-size: 14px; font-weight: 600; color: var(--soft); }
+.note { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.note .who { font-weight: 600; overflow-wrap: anywhere; }
+.note .what { min-width: 0; }
+.note time { align-self: start; padding-top: 3px; }
+.play { width: 48px; height: 48px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--tint); color: var(--go); }
+.play svg { fill: currentColor; stroke: none; width: 22px; height: 22px; }
+.note.from .play { background: var(--top); box-shadow: inset 0 0 0 1.5px var(--line); }
+.play:disabled { opacity: .4; cursor: default; }
+.note.playing .play, .note.from.playing .play { background: var(--go); color: var(--on-go); }
+.note.from.lit .play { box-shadow: 0 0 0 3px var(--lamp); }      /* like his button, while it waits */
+.note.lit .status { color: var(--lamp-ink); font-weight: 600; }
+.note .btn { grid-column: 2; justify-self: start; margin-top: 8px; }
+#bar { grid-column: 2 / -1; display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+#bar output { font-variant-numeric: tabular-nums; }
+input[type=range] { flex: 1; width: 100%; min-width: 0; height: 36px; margin: 0; accent-color: var(--go); }
+#log { overflow-anchor: none; }
+#older { display: block; margin: 16px auto; }
+.empty { padding: 48px 16px; text-align: center; color: var(--soft); }
+
+/* people and settings */
+h2.title { font-size: 14px; font-weight: 600; color: var(--soft); margin: 22px 0 6px; }
+.group { background: var(--top); border: 1px solid var(--line); border-radius: 14px; }
+.group > * { padding: 12px 14px; }
+.group > * + * { border-top: 1px solid var(--line); }
+.line { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 60px; }
+button.line { border: 0; background: none; text-align: left; }
+.group > button.line + button.line { border-top: 1px solid var(--line); }
+.line > .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.line .soft { display: block; }
+.key { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; border: 3px solid var(--field); font-weight: 600; flex: none; }
+.line input[type=number] { width: 76px; min-height: 44px; padding: 4px 10px; text-align: right; border: 1px solid var(--field); border-radius: 10px; background: var(--bg); font-size: 16px; }
+.line input[type=time] { min-width: 118px; min-height: 44px; padding: 4px 10px; border: 1px solid var(--field); border-radius: 10px; background: var(--bg); font-size: 16px; }
+.line input[type=range] { max-width: 60%; }
+.switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 52px; height: 32px; margin: 0; border-radius: 16px; background: var(--field); cursor: pointer; }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch:checked { background: var(--go); }
+.switch:checked::after { transform: translateX(20px); }
+#add { margin-top: 14px; }
+#pair-form, #pair-form .field { margin-top: 12px; }
 #code { font: 600 30px/1.3 ui-monospace, monospace; letter-spacing: 2px; margin: 8px 0; }
-#toast { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 588px; margin: auto; padding: 12px 16px; border-radius: 8px; background: var(--ink); color: #fff; }
-#toast.bad { background: var(--bad); }
-form { margin: 0 0 12px; }
-p { margin: 0 0 10px; }
+summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; justify-content: space-between; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+details[open] summary { margin-bottom: 10px; }
+details[open] summary svg { transform: rotate(90deg); }
+dialog { width: 100%; max-width: 640px; margin: auto auto 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; background: var(--bg); color: var(--ink); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+#person-error:not(:empty) { margin-bottom: 14px; }
+dialog h2 { font-size: 20px; margin: 0 0 14px; }
+#login { padding-top: 18vh; max-width: 400px; }
+#login h1 { margin-bottom: 18px; }
+
+@media (min-width: 700px) {
+  nav { position: static; width: 100%; justify-content: start; gap: 24px; max-width: 640px; margin: auto; padding: 0 16px; background: none; }
+  nav a { flex: none; flex-direction: row; gap: 8px; min-height: 48px; font-size: 15px; border-bottom: 3px solid transparent; }
+  nav a[aria-current] { border-color: var(--go); }
+  #frame { display: flex; flex-direction: column-reverse; }
+  #app { width: 100%; padding-bottom: 40px; }
+  #toast { bottom: 24px; }
+  dialog { margin: auto; max-width: 440px; border-radius: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<main>
+<svg hidden>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l10.6-6.8a.8.8 0 0 0 0-1.4L9.2 4.5A.8.8 0 0 0 8 5.2Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+
+<main id="login" hidden>
   <h1>Kabootar</h1>
-
-  <section id="login" hidden>
-    <form id="login-form">
-      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
-      <button>Sign in</button>
-    </form>
-  </section>
-
-  <div id="page" hidden>
-    <section>
-      <h2>Status</h2>
-      <p id="link-text" role="status"></p>
-      <div id="code" hidden></div>
-      <form id="pair-form" hidden>
-        <p class="soft">On the box's phone, open WhatsApp, then Linked devices, Link a device, Link with phone number. Enter the box's own number here to get the code.</p>
-        <label>The box's number <input type="tel" name="phone" placeholder="+1 555 010 0001" required></label>
-        <button>Get a code</button>
-      </form>
-      <p id="archive-text" class="soft"></p>
-    </section>
-
-    <section>
-      <h2>People</h2>
-      <div id="people"></div>
-      <div id="strangers"></div>
-      <button id="add" class="quiet">Add someone</button>
-      <form id="person-form" hidden>
-        <input type="hidden" name="id"><input type="hidden" name="lid">
-        <label>Name <input name="name" maxlength="40" autocomplete="off" required></label>
-        <label id="phone-label">WhatsApp number <input type="tel" name="phone" placeholder="+91 98000 00001" autocomplete="off"></label>
-        <label>Button <select name="slot"></select></label>
-        <div class="buttons">
-          <button>Save</button>
-          <button type="button" class="quiet" id="cancel">Cancel</button>
-          <button type="button" class="danger" id="remove">Remove</button>
-        </div>
-      </form>
-    </section>
-
-    <section>
-      <h2>Sound and sleep</h2>
-      <form id="config-form">
-        <label>Volume <input type="range" name="volume" min="0.05" max="1" step="0.05"></label>
-        <label class="tick"><input type="checkbox" name="quiet_enabled"> Quiet hours</label>
-        <div class="pair">
-          <label>From <input type="time" name="quiet_start" required></label>
-          <label>Until <input type="time" name="quiet_end" required></label>
-          <label>Longest message (seconds) <input type="number" name="max_record_s" min="10" max="180" required></label>
-          <label>Stop after quiet (seconds) <input type="number" name="end_silence_s" min="1" max="10" step="0.5" required></label>
-          <label>Most messages an hour <input type="number" name="max_sends_per_hour" min="1" max="200" required></label>
-        </div>
-        <button>Save</button>
-      </form>
-    </section>
-
-    <section>
-      <h2>Recent messages</h2>
-      <div id="recent"></div>
-    </section>
-
-    <section>
-      <h2>Password</h2>
-      <form id="password-form">
-        <label>Current password <input type="password" name="old" autocomplete="current-password" required></label>
-        <label>New password <input type="password" name="new" autocomplete="new-password" required></label>
-        <button class="quiet">Change password</button>
-      </form>
-    </section>
-  </div>
+  <form id="login-form">
+    <label class="field">Password <input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="btn">Sign in</button>
+  </form>
 </main>
+
+<div id="frame" hidden>
+  <main id="app">
+    <header>
+      <h1 id="title"></h1>
+      <button id="link-chip" aria-live="polite"></button>
+    </header>
+    <div id="notices"></div>
+
+    <section id="notes" aria-labelledby="title">
+      <div id="filter" role="group" aria-label="Show voice notes with"></div>
+      <div id="log"></div>
+      <button id="older" class="btn plain" hidden>Show older</button>
+      <p id="none" class="empty" hidden></p>
+    </section>
+
+    <section id="people" aria-labelledby="title" hidden>
+      <div id="people-list" class="group"></div>
+      <div id="strangers"></div>
+      <button id="add" class="btn">Add someone</button>
+    </section>
+
+    <section id="settings" aria-labelledby="title" hidden>
+      <form id="config-form">
+        <h2 class="title">Sound and sleep</h2>
+        <div class="group">
+          <label class="line">Volume <input type="range" name="volume" min="0.05" max="1" step="0.05"></label>
+          <label class="line"><span class="text">Quiet hours <span class="soft">No lights or sounds. New messages wait.</span></span>
+            <input type="checkbox" class="switch" name="quiet_enabled" role="switch"></label>
+          <label class="line quiet">From <input type="time" name="quiet_start" required></label>
+          <label class="line quiet">Until <input type="time" name="quiet_end" required></label>
+        </div>
+        <h2 class="title">When he talks</h2>
+        <div class="group">
+          <label class="line"><span class="text">Send after he lets go <span class="soft">Seconds of quiet, if he held the button</span></span>
+            <input type="number" name="release_silence_s" min="0.5" max="10" step="0.5" inputmode="decimal" required></label>
+          <label class="line"><span class="text">Send after a tap <span class="soft">Seconds of quiet, if he only tapped it</span></span>
+            <input type="number" name="tap_silence_s" min="1" max="15" step="0.5" inputmode="decimal" required></label>
+          <label class="line"><span class="text">Longest voice note <span class="soft">Seconds</span></span>
+            <input type="number" name="max_record_s" min="10" max="180" inputmode="numeric" required></label>
+          <label class="line"><span class="text">Most voice notes an hour <span class="soft">After that he hears a low tone</span></span>
+            <input type="number" name="max_sends_per_hour" min="1" max="200" inputmode="numeric" required></label>
+        </div>
+      </form>
+      <h2 class="title">Connections</h2>
+      <div class="group">
+        <div>
+          <strong>WhatsApp</strong>
+          <p id="link-text" class="soft"></p>
+          <div id="code" hidden></div>
+          <form id="pair-form" hidden>
+            <p class="soft">On the box's phone, open WhatsApp, then Linked devices, Link a device, Link with phone number. Enter the box's own number here to get the code.</p>
+            <label class="field">The box's number <input type="tel" name="phone" placeholder="+1 555 010 0001" required></label>
+            <button class="btn">Get a code</button>
+          </form>
+        </div>
+        <div>
+          <strong>Cloud copy</strong>
+          <p id="archive-text" class="soft"></p>
+        </div>
+      </div>
+      <h2 class="title">This page</h2>
+      <div class="group">
+        <details>
+          <summary>Change password <svg aria-hidden="true"><use href="#i-next"/></svg></summary>
+          <form id="password-form">
+            <label class="field">Current password <input type="password" name="old" autocomplete="current-password" required></label>
+            <label class="field">New password <input type="password" name="new" autocomplete="new-password" required></label>
+            <button class="btn">Change password</button>
+          </form>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <nav aria-label="Pages">
+    <a href="#/notes"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v4M8 6.5v11M12 4v16M16 7.5v9M20 10v4"/></svg>Voice notes</a>
+    <a href="#/people"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 19.5c.6-3.6 3.200-5.500 6.500-5.500s5.900 1.900 6.500 5.500M15.500 4.800a3.500 3.500 0 0 1 0 6.400M18 14.600c1.900.8 3.100 2.500 3.500 4.900"/></svg>People</a>
+    <a href="#/settings"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.700"/><circle cx="8" cy="17" r="2.700"/></svg>Settings</a>
+  </nav>
+</div>
+
+<dialog id="person" aria-labelledby="person-title">
+  <h2 id="person-title"></h2>
+  <form id="person-form">
+    <input type="hidden" name="id"><input type="hidden" name="lid">
+    <label class="field">Name <input name="name" maxlength="40" autocomplete="off" required></label>
+    <label class="field">WhatsApp number <input type="tel" name="phone" placeholder="+91 98000 00001" autocomplete="off"></label>
+    <label class="field">Button on the box <select name="slot"></select></label>
+    <p id="person-error" class="bad" role="alert"></p>
+    <div class="actions">
+      <button class="btn">Save</button>
+      <button type="button" class="btn plain" id="cancel">Cancel</button>
+      <button type="button" class="btn danger" id="remove">Remove</button>
+    </div>
+  </form>
+</dialog>
 <div id="toast" role="alert" hidden></div>
+
 <script>
 const $ = id => document.getElementById(id);
-let state = null, configShown = "", timer, toastTimer;
+const TITLES = {notes: "Voice notes", people: "People", settings: "Settings"};
+let state = null, tab = "notes", timer, toastTimer;
 
-function el(tag, text, cls) {
+function el(tag, cls, ...inside) {           // text goes in as text, never as HTML
   const e = document.createElement(tag);
-  if (text) e.textContent = text;
   if (cls) e.className = cls;
+  e.append(...inside.filter(x => x !== null && x !== ""));
   return e;
 }
+function icon(name) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"), u = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  u.setAttribute("href", "#i-" + name); s.setAttribute("aria-hidden", "true"); s.append(u);
+  return s;
+}
+function button(text, cls, onclick) { const b = el("button", "btn " + cls, text); b.type = "button"; b.onclick = onclick; return b; }
 function toast(text, bad) {
+  if (bad && $("person").open) { $("person-error").textContent = text; return; }   // it covers the toast
   $("toast").textContent = text; $("toast").className = bad ? "bad" : ""; $("toast").hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, bad ? 6000 : 2500);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, bad ? 6000 : 2000);
+}
+const shown = {};
+function changed(what, value) {              // so that nothing is redrawn under a finger
+  const now = JSON.stringify(value);
+  return shown[what] !== now && (shown[what] = now, true);
 }
 async function send(action, body, done) {
   let answer;
@@ -136,80 +277,226 @@ async function send(action, body, done) {
   else { $("toast").hidden = true; if (done) toast(done); await refresh(); }
   return answer.ok;
 }
-const when = at => new Date(at * 1000).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"});
 
+// times
+const date = at => new Date(at * 1000);
+const clock = at => date(at).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"});
+const length = s => `${Math.floor(Math.round(s) / 60)}:${String(Math.round(s) % 60).padStart(2, "0")}`;
+function day(at) {
+  const d = date(at), today = new Date(), ago = Math.round((new Date(today).setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5);
+  if (ago === 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  return d.toLocaleDateString([], {weekday: "long", month: "long", day: "numeric", ...(d.getFullYear() !== today.getFullYear() && {year: "numeric"})});
+}
+const when = at => day(at) === "Today" ? clock(at) : `${date(at).toLocaleDateString([], {month: "short", day: "numeric"})}, ${clock(at)}`;
+
+// the log
+const notes = new Map(), drawn = new Map(), days = new Map();
+let person = null, more = false, loading = false;
+const keyOf = m => m.way + m.id;
+const newestFirst = (a, b) => b.at - a.at || (a.way < b.way) - (a.way > b.way) || b.id - a.id;
+
+async function loadNotes(older) {
+  if (loading) return;
+  loading = true;
+  const asked = person, last = older && [...notes.values()].sort(newestFirst).at(-1), q = new URLSearchParams();
+  if (asked !== null) q.set("person", asked);
+  if (last) q.set("before", [last.at, last.way, last.id]);
+  try {
+    const r = await fetch("/api/notes?" + q);
+    if (!r.ok || asked !== person) return;
+    const page = await r.json();
+    // After a long sleep there may be a gap between the newest notes and those loaded before.
+    const gap = !last && page.more && !page.notes.some(m => notes.has(keyOf(m)));
+    if (gap) notes.clear();
+    if (last || gap || !notes.size) more = page.more;
+    for (const m of page.notes) notes.set(keyOf(m), m);
+    showNotes();
+  } finally { loading = false; if (asked !== person) loadNotes(); }
+}
+const STATUS = {pending: "Waiting to send", sending: "Sending", uncertain: "Checking it arrived", sent: "Sent", failed: "Not sent",
+  waiting: "Not heard yet", unplayable: "The box couldn't play it"};
+function drawNote(m) {
+  const key = keyOf(m), old = drawn.get(key), json = JSON.stringify(m);
+  if (old?.json === json) return old.node;
+  const node = old?.node || el("article"), who = `${m.way === "to" ? "To" : "From"} ${m.name}`;
+  const play = el("button", "play", icon("play"));
+  play.disabled = m.seconds === null; play.dataset.label = `voice note ${who.toLowerCase().split(" ")[0]} ${m.name}, ${when(m.at)}`;
+  play.onclick = () => toggle(key);
+  const status = m.status === "heard" ? `Heard at ${day(m.heard_at) === day(m.at) ? clock(m.heard_at) : when(m.heard_at)}`
+    : STATUS[m.status] + (m.why && m.status !== "sent" ? ": " + m.why : "");
+  const line = el("div", "soft", m.seconds === null ? "Sound file missing" : length(Math.max(1, m.seconds)), " · ",
+    el("span", "status" + (["failed", "unplayable"].includes(m.status) ? " bad" : ""), status));
+  node.replaceChildren(play, el("div", "what", el("div", "who", who), line), el("time", "soft", clock(m.at)));
+  if (m.status === "failed") node.append(button("Try again", "plain small", () => send("retry", {id: m.id}, "Trying again")));
+  drawn.set(key, {node, json});
+  paint(key);
+  return node;
+}
+function showNotes() {
+  const want = []; let last = "";
+  for (const m of [...notes.values()].sort(newestFirst)) {
+    const d = day(m.at);
+    if (d !== last) { if (!days.has(d)) days.set(d, el("h2", "day", d)); want.push(days.get(d)); last = d; }
+    want.push(drawNote(m));
+  }
+  // Stay where the parent is reading when something new appears above it.
+  const top = n => n.getBoundingClientRect().top;
+  const reading = scrollY > 200 && [...$("log").querySelectorAll(".note")].find(n => top(n) > 0), was = reading && top(reading);
+  let at = $("log").firstChild;              // move only what is new
+  for (const node of want) node === at ? at = at.nextSibling : $("log").insertBefore(node, at);
+  while (at) { const next = at.nextSibling; at.remove(); at = next; }
+  if (reading?.isConnected && top(reading) !== was) scrollBy(0, top(reading) - was);
+  $("older").hidden = !more;
+  $("none").hidden = !!want.length;
+  $("none").textContent = person === null ? "No voice notes yet. They show up here as soon as he talks to someone, or someone writes to him."
+    : "No voice notes with them yet.";
+}
+function showFilter() {
+  const all = [...state.people, ...state.removed];
+  if (person !== null && !all.some(p => p.id === person)) choose(null);
+  if (!changed("filter", [all.map(p => [p.id, p.name]), person])) return;
+  $("filter").hidden = all.length < 2;
+  $("filter").replaceChildren(...[{id: null, name: "Everyone"}, ...all].map(p => {
+    const b = el("button", "", p.name);
+    b.setAttribute("aria-pressed", p.id === person); b.onclick = () => choose(p.id);
+    return b;
+  }));
+  $("filter").querySelector("[aria-pressed=true]").scrollIntoView({inline: "center", block: "nearest"});
+}
+function choose(id) { stop(); person = id; notes.clear(); more = false; showFilter(); loadNotes(); scrollTo(0, 0); }
+
+// listening
+const audio = new Audio(), bar = el("div"), seek = el("input"), spent = el("output", "soft");
+let playing = null, dragging = false;
+bar.id = "bar"; seek.type = "range"; seek.min = 0; seek.step = 0.1; seek.setAttribute("aria-label", "Position"); bar.append(seek, spent);
+function paint(key) {
+  const d = drawn.get(key); if (!d) return;
+  const on = key === playing, going = on && !audio.paused, m = notes.get(key), play = d.node.querySelector(".play");
+  d.node.className = "note" + (m?.way === "from" ? " from" : "") + (on ? " playing" : "") + (m?.status === "waiting" ? " lit" : "");
+  play.replaceChildren(icon(going ? "pause" : "play"));
+  play.setAttribute("aria-label", (going ? "Pause " : "Play ") + play.dataset.label);
+  if (on && bar.parentNode !== d.node) d.node.append(bar);
+}
+function toggle(key) {
+  if (key === playing) { audio.paused ? start() : audio.pause(); return; }
+  stop();
+  const m = notes.get(key);
+  playing = key; seek.max = m.seconds; seek.value = 0; spent.textContent = length(0);
+  audio.src = `/api/sound/${m.way}/${m.id}`;
+  start(); paint(key);
+}
+function start() {
+  audio.play().catch(e => { if (e.name !== "AbortError" && playing) { stop(); toast("That voice note could not be played.", true); } });
+}
+function stop() {
+  const was = playing; playing = null; audio.pause(); bar.remove();
+  if (was) paint(was);
+}
+audio.onplay = audio.onpause = () => playing && paint(playing);
+audio.onended = stop;
+audio.ontimeupdate = () => { if (!dragging) seek.value = audio.currentTime; spent.textContent = length(audio.currentTime); };
+seek.oninput = () => { dragging = true; spent.textContent = length(seek.value); };
+seek.onchange = () => { dragging = false; audio.currentTime = +seek.value; };
+
+// connection
 function showLink(link) {
-  const texts = {connected: "WhatsApp is connected.", offline: "WhatsApp is not connected. Trying again.",
-    unlinked: "WhatsApp is not linked.", broken: "WhatsApp cannot start."};
-  let text = texts[link.state];
+  const short = {connected: "Connected", offline: "Offline", unlinked: "Not linked", broken: "Problem", pairing: "Linking"}[link.state];
+  const good = ["connected", "pairing"].includes(link.state);
+  if ($("link-chip").textContent !== short) $("link-chip").textContent = short;
+  $("link-chip").classList.toggle("bad", !good);
+  $("link-chip").setAttribute("aria-label", "WhatsApp: " + short);
+  let text = {connected: "Connected.", offline: "Not connected. Trying again.", unlinked: "Not linked.", broken: "Cannot start."}[link.state];
   if (link.state === "pairing") text = link.code ? "Type this code on the box's phone:" : "Talking to WhatsApp…";
   $("link-text").textContent = text + (link.why ? " " + link.why : "");
-  $("link-text").className = ["connected", "pairing"].includes(link.state) ? "" : "bad";
+  $("link-text").classList.toggle("bad", !good);
   $("code").hidden = !link.code; $("code").textContent = link.code || "";
   $("pair-form").hidden = link.state !== "unlinked";
 }
 function showArchive(a) {
-  $("archive-text").textContent = !a.on ? "Cloud archive is off."
-    : a.error ? "Archive problem: " + a.error
-    : `Archive: ${a.waiting ? a.waiting + " waiting" : "up to date"}` + (a.last_ok ? `, last checked ${when(a.last_ok)}.` : ".");
+  $("archive-text").textContent = !a.on ? "Off. Only the box has the full log."
+    : a.error ? "Problem: " + a.error
+    : (a.waiting ? `${a.waiting} waiting` : "Up to date") + (a.last_ok ? `, last checked ${when(a.last_ok)}.` : ".");
   $("archive-text").classList.toggle("bad", !!a.error);
 }
-function row(title, note, button) {
-  const r = el("div", "", "row"), left = el("div");
-  left.append(el("div", title), el("div", note, "soft"));
-  r.append(left); if (button) r.append(button);
-  return r;
+const nameOf = s => s.name || s.ids.find(i => i.startsWith("+")) || "Someone";
+const count = n => `${n} voice note${n > 1 ? "s" : ""}`;
+const addStranger = s => openPerson({name: s.name, phone: s.ids.find(i => i.startsWith("+")), lid: s.ids.find(i => i.endsWith("@lid"))});
+function showNotices() {
+  const down = {unlinked: "WhatsApp isn't linked, so nothing can be sent or received.", broken: "WhatsApp can't start, so nothing can be sent or received."}[state.link.state];
+  if (!changed("notices", [down, state.strangers, tab])) return;
+  const all = [];
+  if (down && tab !== "settings") all.push(el("div", "notice bad", el("span", "", down), button(state.link.state === "unlinked" ? "Link it" : "See why", "danger small", () => location.hash = "/settings")));
+  if (tab === "notes") for (const s of state.strangers)
+    all.push(el("div", "notice", el("span", "", `${nameOf(s)} sent ${count(s.count)} but isn't on the box.`), button("Add", "small", () => addStranger(s))));
+  $("notices").replaceChildren(...all);
 }
+
+// people
+function line(start, title, note, end) { return [start, el("span", "text", title, el("span", "soft", note)), end]; }
 function showPeople() {
-  $("people").replaceChildren(...state.people.map(p => {
-    const b = el("button", "Edit", "quiet"); b.setAttribute("aria-label", "Edit " + p.name);
-    b.onclick = () => openPerson(p);
-    return row(p.name, `Button ${p.slot + 1}, ${p.phone || "number not known"}`, b);
+  if (!changed("people", [state.people, state.strangers])) return;
+  $("people-list").replaceChildren(...state.people.map(p => {
+    const b = el("button", "line", ...line(el("span", "key", p.slot + 1), p.name, p.phone || "Number not known", icon("next")));
+    b.setAttribute("aria-label", `Edit ${p.name}, button ${p.slot + 1}`); b.onclick = () => openPerson(p);
+    return b;
   }));
-  if (!state.people.length) $("people").append(el("p", "Nobody yet. The box only accepts messages from people you add.", "soft"));
-  $("strangers").replaceChildren(...state.strangers.map(s => {
-    const b = el("button", "Add", "quiet"), phone = s.ids.find(i => i.startsWith("+")), lid = s.ids.find(i => i.endsWith("@lid"));
-    b.onclick = () => openPerson({name: s.name, phone, lid});
-    return row(`Not added: ${s.name || phone || "unknown"}`, `${phone || "number hidden"}, ${s.count} voice note${s.count > 1 ? "s" : ""}, ${when(s.at)}`, b);
-  }));
+  if (!state.people.length) $("people-list").append(el("p", "soft", "Nobody yet. The box only takes voice notes from people you add."));
+  $("strangers").replaceChildren(...!state.strangers.length ? [] : [el("h2", "title", "Wrote, but not on the box"),
+    el("div", "group", ...state.strangers.map(s => el("div", "line", ...line("", nameOf(s), `${count(s.count)}, last ${when(s.at)}`, button("Add", "plain small", () => addStranger(s))))))]);
 }
 function openPerson(p) {
   const f = $("person-form"), taken = new Set(state.people.filter(x => x.id !== p.id).map(x => x.slot));
+  const free = [...Array(state.buttons).keys()].filter(i => !taken.has(i));
+  if (!free.length) return toast("All the buttons are taken. Remove someone first.", true);
+  $("person-title").textContent = p.id === undefined ? "Add someone" : p.name;
   f.id.value = p.id ?? ""; f.lid.value = p.lid || ""; f.name.value = p.name || ""; f.phone.value = p.phone || "";
   f.phone.required = !p.lid;
-  f.slot.replaceChildren(...[...Array(state.buttons).keys()].filter(i => !taken.has(i)).map(i => new Option(`Button ${i + 1}`, i)));
+  f.slot.replaceChildren(...free.map(i => new Option(`Button ${i + 1}`, i)));
   if (p.slot !== undefined) f.slot.value = p.slot;
-  $("remove").hidden = p.id === undefined; f.hidden = false; $("add").hidden = true; f.name.focus();
+  $("remove").hidden = p.id === undefined; $("person-error").textContent = "";
+  $("person").showModal();
 }
-function closePerson() { $("person-form").hidden = true; $("add").hidden = false; }
 
-const STATUS = {pending: "waiting to send", sending: "sending", uncertain: "checking it arrived", sent: "sent", failed: "not sent",
-  heard: "heard", waiting: "not heard yet", unplayable: "could not be played"};
-function showRecent() {
-  $("recent").replaceChildren(...state.recent.map(m => {
-    let b = null;
-    if (m.status === "failed") { b = el("button", "Try again", "quiet"); b.onclick = () => send("retry", {id: m.id}, "Trying again"); }
-    return row(m.way === "to" ? `To ${m.name}` : `From ${m.name}`, `${when(m.at)}, ${STATUS[m.status]}${m.why && m.status !== "sent" ? ": " + m.why : ""}`, b);
-  }));
-  if (!state.recent.length) $("recent").append(el("p", "Nothing yet.", "soft"));
-}
+// settings
 function showConfig() {
-  const now = JSON.stringify(state.config);
-  if (now === configShown) return;          // don't overwrite what is being edited
-  configShown = now;
-  for (const i of $("config-form").elements) if (i.name) i.type === "checkbox" ? i.checked = state.config[i.name] : i.value = state.config[i.name];
+  const f = $("config-form");
+  if (changed("config", state.config)) for (const i of f.elements) if (i.name && i !== document.activeElement) fill(i);
+  for (const q of f.querySelectorAll(".quiet")) q.hidden = !state.config.quiet_enabled;
 }
+const fill = i => i.type === "checkbox" ? i.checked = state.config[i.name] : i.value = state.config[i.name];
+$("config-form").addEventListener("change", async e => {
+  const i = e.target;
+  if (!i.checkValidity()) {
+    toast(i.type === "number" && i.value ? `Choose a number from ${i.min} to ${i.max}${i.step === "0.5" ? ", in halves" : ""}.` : "That needs a value.", true);
+    return fill(i);
+  }
+  const value = i.type === "checkbox" ? i.checked : i.type === "time" ? i.value : +i.value;
+  if (!await send("config", {[i.name]: value}, "Saved")) fill(i);
+});
 
+// moving around
+function go() {
+  const to = location.hash.slice(2);         // "#/people", so that the browser does not scroll to it
+  tab = TITLES[to] ? to : "notes";
+  if (tab !== "notes") stop();
+  for (const t in TITLES) $(t).hidden = t !== tab;
+  for (const a of document.querySelectorAll("nav a")) a.hash === "#/" + tab ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  $("title").textContent = TITLES[tab]; scrollTo(0, 0);
+  if (state) { showNotices(); if (tab === "notes") loadNotes().catch(() => {}); }
+}
 async function refresh() {
   clearTimeout(timer);
+  if (document.hidden) return;
   try {
     const r = await fetch("/api/state");
-    $("login").hidden = r.status !== 401; $("page").hidden = !r.ok;
-    if (r.status === 401) { state = null; configShown = ""; return; }
+    $("login").hidden = r.status !== 401; $("frame").hidden = !r.ok;
+    if (r.status === 401) { stop(); state = null; notes.clear(); for (const k in shown) delete shown[k]; if ($("person").open) $("person").close(); return; }
     state = await r.json();
-    showLink(state.link); showArchive(state.archive); showPeople(); showRecent(); showConfig();
-  } catch { if (state) { $("link-text").textContent = "The box isn't answering."; $("link-text").className = "bad"; } }
-  timer = setTimeout(refresh, 3000);
+    showLink(state.link); showNotices(); showFilter(); showArchive(state.archive); showPeople(); showConfig();
+    if (tab === "notes") await loadNotes();
+  } catch { if (state) { $("link-chip").textContent = "Box not answering"; $("link-chip").classList.add("bad"); } }
+  clearTimeout(timer); timer = setTimeout(refresh, 3000);
 }
 const form = (id, fn) => $(id).addEventListener("submit", e => { e.preventDefault(); fn(e.target); });
 form("login-form", async f => { if (await send("login", {password: f.password.value})) f.reset(); });
@@ -217,21 +504,23 @@ form("pair-form", f => send("pair", {phone: f.phone.value}));
 form("person-form", async f => {
   const body = {name: f.name.value, phone: f.phone.value, lid: f.lid.value, slot: +f.slot.value};
   if (f.id.value) body.id = +f.id.value;
-  if (await send("person", body, "Saved")) closePerson();
+  if (await send("person", body, "Saved")) $("person").close();
 });
-form("config-form", f => {
-  const body = {};
-  for (const i of f.elements) if (i.name) body[i.name] = i.type === "checkbox" ? i.checked : i.type === "time" ? i.value : +i.value;
-  send("config", body, "Saved");
-});
+form("config-form", () => document.activeElement.blur());
 form("password-form", async f => { if (await send("password", {old: f.old.value, new: f.new.value}, "Password changed. Sign in again.")) f.reset(); });
 $("add").onclick = () => openPerson({});
-$("cancel").onclick = closePerson;
+$("cancel").onclick = () => $("person").close();
 $("remove").onclick = async () => {
   const f = $("person-form");
-  if (confirm(`Remove ${f.name.value}? The box will stop sending and playing their messages.`) && await send("remove", {id: +f.id.value}, "Removed")) closePerson();
+  if (confirm(`Remove ${f.name.value}? The box will stop sending and playing their messages. Their voice notes stay in the log.`) && await send("remove", {id: +f.id.value}, "Removed")) $("person").close();
 };
-refresh();
+$("link-chip").onclick = () => location.hash = "/settings";
+const loadOlder = () => loadNotes(true).catch(() => {});
+$("older").onclick = loadOlder;
+new IntersectionObserver(seen => seen[0].isIntersecting && loadOlder(), {rootMargin: "400px"}).observe($("older"));
+addEventListener("hashchange", go);
+document.addEventListener("visibilitychange", refresh);
+go(); refresh();
 </script>
 </body>
 </html>

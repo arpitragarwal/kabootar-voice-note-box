@@ -13,7 +13,7 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 #status { margin: 4px 0 16px; min-height: 1.45em; }
 #box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 12px; padding: 24px 16px; background: #d9a86a; border-radius: 16px; }
 .person { text-align: center; font-weight: 600; }
-.key { display: block; width: 84px; height: 84px; margin: 0 auto 8px; border-radius: 50%; border: 7px solid #33302c; background: #7d2b25; cursor: pointer; touch-action: none; }
+.key { display: block; width: 84px; height: 84px; margin: 0 auto 8px; border-radius: 50%; border: 7px solid #33302c; background: #7d2b25; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .key:focus-visible { outline: 3px solid #0b57d0; outline-offset: 3px; }
 .key:active { transform: scale(.95); }
 .key.on { background: #ff5a43; box-shadow: 0 0 26px 6px #ffe9a8; }
@@ -32,7 +32,7 @@ audio { width: 100%; height: 34px; margin-top: 4px; }
 </head>
 <body>
 <main>
-  <h1>Kabootar simulator</h1>
+  <h1 id="title">Kabootar simulator</h1>
   <div id="status" role="status">Connecting…</div>
   <div id="box"></div>
   <div class="panels">
@@ -57,8 +57,11 @@ const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Typ
 const keys = {};
 let shown = "", built = "", down = null;
 
-function letGo() { if (down !== null) { post("/release", {slot: down}); down = null; } }
-function pushDown(slot) { if (down === null) { down = slot; post("/press", {slot}); } }
+// One at a time, or a quick tap could arrive as release, then press.
+let last = Promise.resolve();
+const tell = (path, slot) => { last = last.then(() => post(path, {slot})).catch(() => {}); };
+function letGo() { if (down !== null) { tell("/release", down); down = null; } }
+function pushDown(slot) { if (down === null) { down = slot; tell("/press", slot); } }
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);
 addEventListener("blur", letGo);
@@ -73,6 +76,7 @@ function build(people) {
     key.className = "key";
     key.setAttribute("aria-label", p.name);
     key.addEventListener("pointerdown", () => pushDown(p.slot));
+    key.addEventListener("contextmenu", e => e.preventDefault());   // or holding on a touch screen ends early
     key.addEventListener("keydown", e => {
       if ((e.key === " " || e.key === "Enter") && !e.repeat) pushDown(p.slot);
     });
@@ -106,12 +110,13 @@ async function refresh() {
     const names = JSON.stringify(s.people);
     if (names !== built) { built = names; build(s.people); }
     for (const [slot, key] of Object.entries(keys)) key.className = "key " + (s.lights[slot] || "");
-    $("fake").hidden = s.real;
+    $("fake").hidden = s.real; $("title").textContent = document.title = s.real ? "Kabootar buttons" : "Kabootar simulator";
     const link = s.real && s.link !== "connected" ? ` (WhatsApp is ${s.link})` : "";
     $("status").textContent = {
       idle: (s.quiet ? "Asleep (quiet hours)" : s.people.length ? "Ready" : "Add people on the settings page") + link,
-      starting: `Get ready to talk to ${s.person}`,
-      recording: `Recording for ${s.person}. Stops when quiet, or press again`,
+      opening: `Getting the mic ready for ${s.person}. Talk after the beep`,
+      starting: `Getting the mic ready for ${s.person}. Talk after the beep`,
+      recording: s.held ? `Recording for ${s.person}. Let go when done` : `Still listening for ${s.person}. Sends once it's quiet`,
       playing: `Playing ${s.person}'s message`}[s.state];
     $("offline").checked = s.offline;
     showSent(s.sent);

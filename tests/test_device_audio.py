@@ -36,6 +36,45 @@ def sd(monkeypatch):
     return fake
 
 
+def test_the_mic_is_ready_once_it_sends_real_sound(sd, tmp_path, monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr("boxd.audio.time.monotonic", lambda: now[0])
+    audio, path = DeviceAudio(Config()), tmp_path / "a.flac"
+    audio.open_mic()
+    send = lambda level: sd.mic.callback(np.full((480, 1), level, np.float32), 480, None, None)
+    assert not audio.mic_ready()
+    send(0)                                              # Bluetooth, still switching
+    assert not audio.mic_ready()
+    send(0.001)
+    assert audio.mic_ready()
+    send(0.5)                                            # the beep, which must not be in the recording
+    mic = sd.mic
+    audio.start_recording(path)
+    assert sd.mic is mic                                 # not opened twice
+    send(0.1)
+    audio.stop_recording(True)
+    data = sf.read(str(path))[0]
+    assert len(data) == 480 and data.max() < 0.11 and not mic.open
+    audio.open_mic()
+    now[0] = 4                                           # a mic that stays silent cannot block him for ever
+    assert audio.mic_ready()
+    audio.close_mic()
+    assert not sd.mic.open
+
+
+@pytest.mark.parametrize("boost, heard", [(1, False), (8, True)])
+def test_a_quiet_mic_can_be_boosted(sd, tmp_path, boost, heard):
+    audio, path = DeviceAudio(Config(), boost=boost), tmp_path / "a.flac"
+    audio.start_recording(path)
+    for level in [0.0001] * 50 + [0.004] * 50 + [0.5]:  # quiet, talking, then a shout that must not wrap
+        sd.mic.callback(np.full((480, 1), level, np.float32) * np.resize([[1], [-1]], (480, 1)), 480, None, None)
+    assert audio.recording().heard_speech is heard
+    audio.stop_recording(True)
+    data = sf.read(str(path))[0]
+    assert abs(data[RATE * 3 // 4]) == pytest.approx(0.004 * boost, abs=1e-3)
+    assert abs(data[-1]) == pytest.approx(min(1, 0.5 * boost), abs=1e-3) and np.sign(data[-2]) == 1
+
+
 @pytest.mark.parametrize("keep", [True, False])
 def test_records_every_block(sd, tmp_path, keep):
     audio, path = DeviceAudio(Config()), tmp_path / "a.flac"

@@ -1,8 +1,10 @@
-"""The settings page: people, volume, quiet hours, linking, recent messages.
+"""The parents' page: every voice note, people, volume, quiet hours, linking.
 
 Meant for the home Wi-Fi only. It is plain http, so anyone who can watch the
-network's traffic could read the password; never forward this port to the internet.
+network's traffic could read the password and hear what is played; never forward
+this port to the internet.
 """
+import functools
 import hashlib
 import hmac
 import json
@@ -14,12 +16,17 @@ import time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
+import soundfile as sf
+
+from .audio import make_mp3
 
 PAGE = Path(__file__).with_name("settings.html")
 BUTTONS = 8
 STAY_IN_S = 30 * 86400
 TRIES, COOL_DOWN_S = 5, 60
+NOTES = 40         # voice notes sent to the page at a time
 
 
 class Refused(Exception):
@@ -42,6 +49,15 @@ def new_password(store):
     return password
 
 
+@functools.lru_cache(maxsize=5000)
+def _seconds(path):
+    """How long a voice note is. None if its file is gone or broken."""
+    try:
+        return round(sf.info(path).duration, 1)
+    except Exception:
+        return None
+
+
 def clean_phone(text):
     text = str(text).strip()
     digits = re.sub(r"[\s().-]", "", text)
@@ -54,6 +70,8 @@ class Settings:
     def __init__(self, box, archive, host, port, clock=time.time):
         self.box, self.store, self.archive, self.clock = box, box.store, archive, clock
         self._sessions, self._misses, self._lock = {}, [], threading.Lock()
+        # Phones ask for one voice note in several pieces.
+        self._mp3, self._mp3_lock = functools.lru_cache(maxsize=4)(make_mp3), threading.Lock()
         self.server = self._make_server(host, port)
 
     # password
@@ -95,23 +113,40 @@ class Settings:
 
     # what the page shows
     def state(self):
-        people = {p["id"]: p for p in self.store.people()}
         strangers = {}
         for m in self.box.mailman.strangers:
             strangers[m.sender] = {"ids": list(m.sender), "name": m.name, "at": m.sent_at,
                                    "count": strangers.get(m.sender, {}).get("count", 0) + 1}
-        recent = [{"way": "to", "id": r["id"], "name": r["name"], "at": r["created_at"],
-                   "status": r["status"], "why": r["error"]} for r in self.store.outbox(30)]
-        recent += [{"way": "from", "id": r["id"], "name": r["name"], "at": r["sent_at"],
-                    "status": "unplayable" if r["failed"] else
-                              "heard" if r["played_at"] else "waiting"}
-                   for r in self.store.inbox(30)]
         return {"link": self.box.transport.status(), "archive": self.archive.status(),
                 "config": self.box.cfg.as_dict(), "buttons": BUTTONS,
                 "people": [{k: p[k] for k in ("id", "name", "slot", "phone", "lid")}
-                           for p in people.values()],
-                "strangers": sorted(strangers.values(), key=lambda s: -s["at"])[:10],
-                "recent": sorted(recent, key=lambda r: -r["at"])[:30]}
+                           for p in self.store.people()],
+                "removed": [dict(p) for p in self.store.removed_people()],
+                "strangers": sorted(strangers.values(), key=lambda s: -s["at"])[:10]}
+
+    def notes(self, query):
+        """One page of the log: ?person=ID&before=AT,WAY,ID, both optional."""
+        try:
+            person = int(query["person"]) if "person" in query else None
+            before = None
+            if "before" in query:
+                at, way, row_id = query["before"].split(",")
+                before = float(at), way, int(row_id)
+        except ValueError as e:
+            raise Refused("Bad request.") from e
+        rows = self.store.log(NOTES + 1, person, before)
+        return {"more": len(rows) > NOTES,
+                "notes": [{**{k: r[k] for k in ("way", "id", "name", "at", "status", "why", "heard_at")},
+                           "seconds": _seconds(r["path"])} for r in rows[:NOTES]]}
+
+    def sound(self, way, row_id):
+        """A voice note as MP3, or None. Listening here changes nothing on the box."""
+        path = self.store.log_file(way, row_id)
+        try:
+            with self._mp3_lock:
+                return self._mp3(path) if path else None
+        except Exception:
+            return None
 
     # what the page can do
     def do(self, action, body):
@@ -180,31 +215,60 @@ class Settings:
             def log_message(self, *_):
                 pass
 
-            def reply(self, body, code=200, kind="application/json", cookie=None):
+            def reply(self, body, code=200, kind="application/json", headers=()):
                 data = body if isinstance(body, bytes) else json.dumps(body).encode()
                 self.send_response(code)
                 self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(data)))
-                self.send_header("Cache-Control", "no-store")
+                headers = {"Cache-Control": "no-store", **dict(headers)}
                 self.send_header("X-Frame-Options", "DENY")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("Referrer-Policy", "no-referrer")
-                if cookie is not None:
-                    self.send_header("Set-Cookie", cookie)
-                self.end_headers()
-                self.wfile.write(data)
+                for name, value in headers.items():
+                    self.send_header(name, value)
+                try:
+                    self.end_headers()
+                    self.wfile.write(data)
+                except ConnectionError:
+                    self.close_connection = True      # phones often hang up early on sound
+
+            def reply_sound(self, data):
+                """iPhones only play sound from a server that can send part of a file."""
+                size, start, end = len(data), 0, len(data) - 1
+                asked = re.fullmatch(r"bytes=(\d{0,12})-(\d{0,12})", self.headers.get("Range", ""))
+                headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, max-age=3600"}
+                if not asked or asked[0] == "bytes=-":
+                    return self.reply(data, kind="audio/mpeg", headers=headers)
+                if asked[1]:
+                    start, end = int(asked[1]), min(int(asked[2] or end), end)
+                else:
+                    start = max(0, size - int(asked[2]))
+                if start > end:
+                    return self.reply(b"", 416, "audio/mpeg", {"Content-Range": f"bytes */{size}"})
+                self.reply(data[start:end + 1], 206, "audio/mpeg",
+                           {**headers, "Content-Range": f"bytes {start}-{end}/{size}"})
 
             def signed_in(self):
                 cookies = SimpleCookie(self.headers.get("Cookie", ""))
                 return "box" in cookies and settings._signed_in(cookies["box"].value)
 
             def do_GET(self):
-                if self.path == "/":
+                url = urlsplit(self.path)
+                sound = re.fullmatch(r"/api/sound/(to|from)/(\d{1,12})", url.path)
+                if url.path == "/":
                     self.reply(PAGE.read_bytes(), kind="text/html; charset=utf-8")
-                elif self.path != "/api/state":
+                elif url.path not in ("/api/state", "/api/notes") and not sound:
                     self.reply({"error": "Not found."}, 404)
                 elif not self.signed_in():
                     self.reply({"error": "Sign in first."}, 401)
+                elif sound:
+                    data = settings.sound(sound[1], int(sound[2]))
+                    self.reply_sound(data) if data else self.reply({"error": "Not found."}, 404)
+                elif url.path == "/api/notes":
+                    try:
+                        self.reply(settings.notes({k: v[0] for k, v in parse_qs(url.query).items()}))
+                    except Refused as e:
+                        self.reply({"error": str(e)}, 400)
                 else:
                     self.reply(settings.state())
 
@@ -222,7 +286,7 @@ class Settings:
                         settings._check(body.get("password", ""))
                         cookie = (f"box={settings._new_session()}; HttpOnly; SameSite=Strict; "
                                   f"Path=/; Max-Age={STAY_IN_S}")
-                        return self.reply({"ok": True}, cookie=cookie)
+                        return self.reply({"ok": True}, headers={"Set-Cookie": cookie})
                     if not self.signed_in():
                         return self.reply({"error": "Sign in first."}, 401)
                     settings.do(self.path.removeprefix("/api/"), body)

@@ -1,5 +1,6 @@
 """The settings page, over real http, and the archive with a stand-in for rclone."""
 import http.client
+import io
 import json
 import socket
 import subprocess
@@ -10,12 +11,14 @@ from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+import soundfile as sf
 
 from boxd.archive import Archive
 from boxd.audio import SilentAudio
 from boxd.box import Box
-from boxd.settings import COOL_DOWN_S, TRIES, Settings
+from boxd.settings import COOL_DOWN_S, NOTES, TRIES, Settings
 from boxd.sim import FakeRelatives, make_server
 from boxd.transport import Incoming
 
@@ -53,6 +56,7 @@ def site(tmp_path):
     s.ask, s.login = ask, login
     s.do = lambda action, **body: ask("POST", f"/api/{action}", body)
     s.state = lambda: ask("GET", "/api/state")[1]
+    s.notes = lambda query="": ask("GET", "/api/notes?" + query)[1]
     yield s
     settings.server.shutdown()
     settings.server.server_close()
@@ -61,7 +65,8 @@ def site(tmp_path):
 # getting in
 def test_nothing_without_the_password(site):
     assert site.ask("GET", "/")[0] == 200
-    assert site.ask("GET", "/api/state")[0] == 401
+    for path in ("/api/state", "/api/notes", "/api/sound/to/1"):
+        assert site.ask("GET", path)[0] == 401
     for action in ("config", "person", "remove", "pair", "retry", "password"):
         assert site.do(action, id=1)[0] == 401
     site.cookie = "box=guess"
@@ -159,9 +164,64 @@ def test_failed_messages_can_be_retried(site):
     i = site.box.store.add_person("Gran", 0, "+1")
     m = site.box.store.queue_send(i, "x.flac", AT)
     site.box.store.set_send_status(m, "failed", error="refused")
-    assert site.state()["recent"][0]["why"] == "refused"
+    assert site.notes()["notes"][0]["why"] == "refused"
     site.do("retry", id=m)
-    assert site.state()["recent"][0]["status"] == "pending"
+    assert site.notes()["notes"][0]["status"] == "pending"
+
+
+# the log
+def test_every_voice_note_is_in_the_log(site):
+    site.login()
+    store, sound = site.box.store, site.box.data / "a.flac"
+    sf.write(str(sound), np.zeros(48000 * 2), 48000)
+    gran, nani = store.add_person("Gran", 0, "+1"), store.add_person("Nani", 1, "+2")
+    for i in range(50):                                   # pairs at the very same time
+        store.queue_send(gran, sound, AT + i)
+        store.add_incoming(f"w{i}", nani if i % 2 else gran, sound, AT + i)
+    store.mark_played(50, AT + 99)
+    seen, before = [], ""
+    for size in (NOTES, NOTES, 100 - 2 * NOTES):
+        page = site.notes(before)
+        assert len(page["notes"]) == size and page["more"] is (size == NOTES)
+        seen += page["notes"]
+        last = seen[-1]
+        before = f"before={last['at']},{last['way']},{last['id']}"
+        store.add_incoming(f"late{size}{len(seen)}", gran, sound, AT + 200)   # does not shift the pages
+    assert len({(m["way"], m["id"]) for m in seen}) == 100
+    assert [m["at"] for m in seen] == sorted((m["at"] for m in seen), reverse=True)
+    newest = {m["way"]: m for m in seen[:2]}
+    assert newest["from"] | {"name": "Nani", "status": "heard", "heard_at": AT + 99, "seconds": 2.0} == newest["from"]
+    assert newest["to"] | {"name": "Gran", "status": "pending", "heard_at": None} == newest["to"]
+
+    store.remove_person(nani)                             # stays in the log, and can still be picked
+    assert site.state()["removed"] == [{"id": nani, "name": "Nani"}]
+    page = site.notes(f"person={nani}")
+    assert len(page["notes"]) == 25 and {m["name"] for m in page["notes"]} == {"Nani"}
+    for bad in ("person=x", "before=1", "before=a,to,1", "before=1,to,1,2"):
+        assert site.ask("GET", "/api/notes?" + bad)[0] == 400
+
+
+def test_parents_can_listen_without_changing_anything(site):
+    site.login()
+    store, sound = site.box.store, site.box.data / "a.ogg"
+    sf.write(str(sound), 0.1 * np.sin(np.arange(48000 * 3) / 20), 48000, format="OGG", subtype="OPUS")
+    gran = store.add_person("Gran", 0, "+1")
+    store.add_incoming("w", gran, sound, AT, "chat")
+    store.queue_send(gran, "gone.flac", AT)
+    code, whole = site.ask("GET", "/api/sound/from/1")
+    assert code == 200 and site.headers["Content-Type"] == "audio/mpeg"
+    assert sf.info(io.BytesIO(whole)).duration == pytest.approx(3, abs=0.1)
+    size = len(whole)
+    for asked, start, end in (("0-1", 0, 1), ("100-", 100, size - 1), ("-10", size - 10, size - 1), (f"5-{size * 2}", 5, size - 1)):
+        code, part = site.ask("GET", "/api/sound/from/1", headers={"Range": f"bytes={asked}"})
+        assert (code, site.headers["Content-Range"]) == (206, f"bytes {start}-{end}/{size}")
+        assert part == whole[start:end + 1]
+    assert site.ask("GET", "/api/sound/from/1", headers={"Range": f"bytes={size}-"})[0] == 416
+    assert site.ask("GET", "/api/sound/from/1", headers={"Range": "bytes=junk"}) == (200, whole)
+    assert store.unplayed_counts() == {0: 1} and not store.unticked()
+    assert site.notes()["notes"][0]["seconds"] is None    # the lost file is listed, but cannot be played
+    for path in ("to/1", "from/2", "from/../1", "other/1"):
+        assert site.ask("GET", "/api/sound/" + path)[0] == 404
 
 
 def test_simulator_only_answers_to_this_computer(site):
@@ -283,3 +343,11 @@ def test_missing_file_or_rclone(cloud):
     with pytest.raises(RuntimeError, match="not installed"):
         cloud.a.upload()
     assert cloud.a.status()["waiting"] == 1
+
+
+def test_number_fields_match_the_limits():
+    import re
+    from boxd.config import LIMITS
+    page = (Path(__file__).parent.parent / "boxd" / "settings.html").read_text()
+    fields = re.findall(r'type="(?:number|range)" name="(\w+)" min="([\d.]+)" max="([\d.]+)"', page)
+    assert len(fields) == 5 and all(LIMITS[n] == (float(a), float(b)) for n, a, b in fields)

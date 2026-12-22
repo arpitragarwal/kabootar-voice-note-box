@@ -147,7 +147,7 @@ def make_server(box, port):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
                 if self.path in ("/press", "/release"):
-                    box.events.put((self.path[1:], int(body["slot"])))
+                    box.button(self.path[1:], int(body["slot"]))
                 elif self.path == "/says" and isinstance(box.transport, FakeRelatives):
                     person = box.store.person_at(int(body["slot"]))
                     box.transport.says(person["phone"], str(body["text"])[:500])

@@ -1,4 +1,5 @@
 """Sound in and out, and conversion to WhatsApp's voice-note format."""
+import io
 import os
 import queue
 import time
@@ -11,6 +12,7 @@ from .controller import SpeakerFailed
 from .speech import RecStatus, SpeechDetector
 
 RATE = 48000
+MIC_WAIT_S = 3.0      # longest wait for the first sound from a mic
 
 
 def _tones(*notes, gain=0.25):
@@ -79,6 +81,16 @@ def make_voice_note(src: Path, dst: Path):
     return max(1, round(len(data) / rate)), waveform(data)
 
 
+def make_mp3(src) -> bytes:
+    """For a parent's phone, as loud as on the box. Not every browser can play WhatsApp's format."""
+    data, rate = load_mono(src)
+    data, out = level_out(data), io.BytesIO()
+    with sf.SoundFile(out, "w", rate, 1, format="MP3") as f:
+        for i in range(0, len(data), rate):
+            f.write(data[i:i + rate])
+    return out.getvalue()
+
+
 class _Recording:
     """Writes sound to a temporary file; renamed only when complete."""
 
@@ -137,11 +149,12 @@ class DeviceAudio:
 
     `mic` and `speaker` are part of a device's name. Without one, the system's
     default is used, which on a Pi can be a screen that is not there.
+    `boost` makes a quiet mic louder, or talking would be taken for silence.
     """
 
-    def __init__(self, cfg, mic=None, speaker=None):
+    def __init__(self, cfg, mic=None, speaker=None, boost=1.0):
         import sounddevice
-        self.sd, self.cfg = sounddevice, cfg
+        self.sd, self.cfg, self.boost = sounddevice, cfg, boost
         self.names = {"input": mic, "output": speaker}
         self._blocks = queue.SimpleQueue()
         self._rec = self._in = self._out = None
@@ -182,22 +195,51 @@ class DeviceAudio:
     def playing(self):
         return bool(self._out and self._out.active)
 
-    def start_recording(self, path):
+    def open_mic(self):
+        self.close_mic()
         self._blocks = blocks = queue.SimpleQueue()
-        rec = _Recording(path)
 
         def start(device):
             self._in = self.sd.InputStream(
                 samplerate=RATE, channels=1, dtype="float32", device=device,
-                callback=lambda data, *_: blocks.put(data[:, 0].copy()))
+                callback=lambda data, *_: blocks.put(np.clip(data[:, 0] * self.boost, -1, 1)))
             self._in.start()
 
         try:
             self._use("input", start)
         except Exception:
-            rec.finish(keep=False)
+            self.close_mic()
             raise
-        self._rec = rec
+        self._ready, self._ready_by = False, time.monotonic() + MIC_WAIT_S
+
+    def mic_ready(self):
+        """Bluetooth sends perfect silence until it has switched to its mic. A real room never does."""
+        while not self._ready:
+            try:
+                self._ready = bool(self._blocks.get_nowait().any())
+            except queue.Empty:
+                break
+        return self._ready or time.monotonic() > self._ready_by
+
+    def close_mic(self):
+        mic, self._in = self._in, None
+        if mic:
+            try:
+                mic.close()
+            except Exception as e:
+                print(f"closing the microphone failed: {e}")
+
+    def start_recording(self, path):
+        """Keeps only what is heard from now on."""
+        if not self._in:
+            self.open_mic()
+        try:
+            while not self._blocks.empty():
+                self._blocks.get_nowait()
+            self._rec = _Recording(path)
+        except Exception:
+            self.close_mic()
+            raise
 
     def recording(self) -> RecStatus:
         while True:
@@ -239,6 +281,15 @@ class SilentAudio:
 
     def playing(self):
         return self.mono() < self.until
+
+    def open_mic(self):
+        pass
+
+    def mic_ready(self):
+        return True
+
+    def close_mic(self):
+        pass
 
     def start_recording(self, path):
         self._rec, self._t0, self._pos = _Recording(path), self.mono(), 0

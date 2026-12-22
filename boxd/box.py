@@ -18,7 +18,8 @@ class Box:
         self.data, self.transport = data, transport
         self.store = Store(data / "box.db")
         self.cfg = Config(quiet_enabled=quiet)
-        self.cfg.update(self.store.setting("config", {}))
+        saved = self.store.setting("config", {})   # may name settings that an older version had
+        self.cfg.update({k: v for k, v in saved.items() if k in self.cfg.as_dict()})
         if not self.store.people():
             for slot, (name, phone) in enumerate(people):
                 self.store.add_person(name, slot, phone)
@@ -27,11 +28,21 @@ class Box:
                                      time.time, time.monotonic, log=log)
         self.mailman = Mailman(self.store, transport, data / "outgoing", log=log, retry_s=2)
         self.events, self._stop = queue.SimpleQueue(), threading.Event()
-        self.view = {"state": "idle", "lights": {}}
+        self.view = {"state": "idle", "held": False, "lights": {}}
 
     def configure(self, changes):
         self.cfg.update(changes)
         self.store.save_setting("config", self.cfg.as_dict())
+
+    def button(self, kind, slot):
+        """`kind` is "press" or "release". May be called from any thread."""
+        self.events.put((kind, slot, time.monotonic()))
+
+    def _show(self):
+        person = self.controller.person
+        self.view = {"state": self.controller.state.value, "held": self.controller.held,
+                     "person": person["name"] if person else None,
+                     "lights": self.controller.lights()}
 
     def run(self, beat=lambda: None):
         """Calls `beat` all the while, to show that it is not stuck."""
@@ -42,15 +53,13 @@ class Box:
                 beat()
                 try:
                     while True:
-                        kind, slot = self.events.get_nowait()
-                        getattr(self.controller, kind)(slot)
+                        kind, slot, at = self.events.get_nowait()
+                        getattr(self.controller, kind)(slot, at)
                 except queue.Empty:
                     pass
+                self._show()             # first, as opening the mic can take a while
                 self.controller.tick()
-                person = self.controller.person
-                self.view = {"state": self.controller.state.value,
-                             "person": person["name"] if person else None,
-                             "lights": self.controller.lights()}
+                self._show()
                 time.sleep(0.02)
         finally:
             self.mailman.stop()
