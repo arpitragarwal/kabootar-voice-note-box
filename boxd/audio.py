@@ -1,4 +1,5 @@
 """Sound in and out, and conversion to WhatsApp's voice-note format."""
+import os
 import queue
 from pathlib import Path
 
@@ -27,6 +28,15 @@ CHIMES = {
 }
 
 
+def flush_to_disk(path):
+    """Without this, pulling the plug can leave an empty file behind."""
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
 def load_mono(path):
     data, rate = sf.read(str(path), dtype="float32", always_2d=True)
     if not len(data):
@@ -53,6 +63,7 @@ def make_voice_note(src: Path, dst: Path):
     with sf.SoundFile(str(dst), "w", rate, 1, format="OGG", subtype="OPUS") as f:
         for i in range(0, len(data), rate):  # one second at a time
             f.write(data[i:i + rate])
+    flush_to_disk(dst)
     return max(1, round(len(data) / rate)), waveform(data)
 
 
@@ -72,7 +83,9 @@ class _Recording:
     def finish(self, keep):
         self.file.close()
         if keep:
+            flush_to_disk(self.tmp)
             self.tmp.replace(self.path)
+            flush_to_disk(self.path.parent)
         else:
             self.tmp.unlink(missing_ok=True)
         return keep

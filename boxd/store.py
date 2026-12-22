@@ -1,4 +1,5 @@
-"""Durable state: people, received messages, messages waiting to go out."""
+"""Durable state: people, received messages, messages waiting to go out, settings."""
+import json
 import sqlite3
 import threading
 from pathlib import Path
@@ -6,7 +7,7 @@ from pathlib import Path
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS people (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL,
-  slot INTEGER UNIQUE NOT NULL,           -- which button, from 0
+  slot INTEGER UNIQUE NOT NULL,           -- which button, from 0; negative once removed
   phone TEXT UNIQUE, lid TEXT UNIQUE      -- WhatsApp's two identities
 );
 CREATE TABLE IF NOT EXISTS inbox (
@@ -23,7 +24,16 @@ CREATE TABLE IF NOT EXISTS outbox (
   status TEXT NOT NULL DEFAULT 'pending', -- pending, sending, uncertain, sent, failed
   wa_id TEXT, error TEXT
 );
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
+
+# Columns added since the first version, so an existing box keeps its messages.
+ADDED = [("outbox", "attempts", "INTEGER NOT NULL DEFAULT 0"),
+         ("outbox", "retry_at", "REAL NOT NULL DEFAULT 0"),
+         ("outbox", "archived_at", "REAL"),
+         ("inbox", "chat", "TEXT"),
+         ("inbox", "ticked", "INTEGER NOT NULL DEFAULT 0"),   # sender told he heard it
+         ("inbox", "archived_at", "REAL")]
 
 
 class Store:
@@ -35,6 +45,9 @@ class Store:
         self._db.execute("PRAGMA synchronous=FULL")  # the plug will get pulled
         self._db.execute("PRAGMA foreign_keys=ON")
         self._db.executescript(SCHEMA)
+        for table, column, kind in ADDED:
+            if column not in {r["name"] for r in self._db.execute(f"PRAGMA table_info({table})")}:
+                self._db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
     def _all(self, sql, *args):
         with self._lock:
@@ -52,13 +65,43 @@ class Store:
         with self._lock:
             self._db.close()
 
+    # settings
+    def setting(self, key, default=None):
+        row = self._one("SELECT value FROM settings WHERE key=?", key)
+        return json.loads(row["value"]) if row else default
+
+    def save_setting(self, key, value):
+        self._run("INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE "
+                  "SET value=excluded.value", key, json.dumps(value))
+
     # people
     def add_person(self, name, slot, phone=None, lid=None) -> int:
-        return self._run("INSERT INTO people (name, slot, phone, lid) VALUES (?,?,?,?)",
-                         name, slot, phone, lid).lastrowid
+        """Someone removed earlier gets their history back."""
+        with self._lock:
+            old = self._one("SELECT id FROM people WHERE slot<0 AND (phone=? OR lid=?)", phone, lid)
+            if old:
+                self.edit_person(old["id"], name, slot, phone, lid)
+                return old["id"]
+            return self._run("INSERT INTO people (name, slot, phone, lid) VALUES (?,?,?,?)",
+                             name, slot, phone, lid).lastrowid
+
+    def edit_person(self, person_id, name, slot, phone=None, lid=None):
+        self._run("UPDATE people SET name=?, slot=?, phone=?, lid=? WHERE id=?",
+                  name, slot, phone, lid, person_id)
+
+    def remove_person(self, person_id):
+        """Frees the button. Their messages stay for the archive."""
+        self._run("UPDATE people SET slot=-id WHERE id=?", person_id)
+
+    def learn_identities(self, person, identities):
+        """Fill in the WhatsApp identity we did not know yet."""
+        for ident in identities:
+            column = "lid" if ident.endswith("@lid") else "phone"
+            if person[column] is None:
+                self._run(f"UPDATE OR IGNORE people SET {column}=? WHERE id=?", ident, person["id"])
 
     def people(self):
-        return self._all("SELECT * FROM people ORDER BY slot")
+        return self._all("SELECT * FROM people WHERE slot>=0 ORDER BY slot")
 
     def person_at(self, slot):
         return self._one("SELECT * FROM people WHERE slot=?", slot)
@@ -66,17 +109,30 @@ class Store:
     def person_for(self, identities):
         """The approved person owning any of these identities, else None."""
         for ident in identities:
-            row = self._one("SELECT * FROM people WHERE phone=? OR lid=?", ident, ident)
+            row = self._one("SELECT * FROM people WHERE slot>=0 AND (phone=? OR lid=?)",
+                            ident, ident)
             if row:
                 return row
         return None
 
     # received
-    def add_incoming(self, wa_id, person_id, path, sent_at) -> bool:
+    def add_incoming(self, wa_id, person_id, path, sent_at, chat=None) -> bool:
         """False when we already have it."""
-        cur = self._run("INSERT OR IGNORE INTO inbox (wa_id, person_id, path, sent_at) "
-                        "VALUES (?,?,?,?)", wa_id, person_id, str(path), sent_at)
+        cur = self._run("INSERT OR IGNORE INTO inbox (wa_id, person_id, path, sent_at, chat) "
+                        "VALUES (?,?,?,?,?)", wa_id, person_id, str(path), sent_at, chat)
         return cur.rowcount == 1
+
+    def unticked(self):
+        """Heard, but the sender has not been told yet. Oldest first."""
+        return self._all("SELECT * FROM inbox WHERE played_at IS NOT NULL AND ticked=0 "
+                         "AND chat IS NOT NULL ORDER BY played_at")
+
+    def set_ticked(self, inbox_id):
+        self._run("UPDATE inbox SET ticked=1 WHERE id=?", inbox_id)
+
+    def inbox(self, limit=20):
+        return self._all("SELECT i.*, p.name FROM inbox i JOIN people p ON p.id=i.person_id "
+                         "ORDER BY i.sent_at DESC, i.id DESC LIMIT ?", limit)
 
     def next_unplayed(self, person_id):
         return self._one("SELECT * FROM inbox WHERE person_id=? AND played_at IS NULL "
@@ -96,7 +152,7 @@ class Store:
         """slot -> number waiting"""
         return {r["slot"]: r["n"] for r in self._all(
             "SELECT p.slot, COUNT(*) n FROM inbox i JOIN people p ON p.id=i.person_id "
-            "WHERE i.played_at IS NULL AND i.failed=0 GROUP BY p.slot")}
+            "WHERE i.played_at IS NULL AND i.failed=0 AND p.slot>=0 GROUP BY p.slot")}
 
     def last_inbox_id(self) -> int:
         return self._one("SELECT COALESCE(MAX(id),0) m FROM inbox")["m"]
@@ -109,19 +165,29 @@ class Store:
     def sends_since(self, epoch) -> int:
         return self._one("SELECT COUNT(*) n FROM outbox WHERE created_at>?", epoch)["n"]
 
-    def next_outgoing(self):
-        """Oldest unfinished message. Uncertain ones are resolved before new sends."""
-        return self._one("SELECT o.*, p.name, p.phone, p.lid FROM outbox o "
+    def next_outgoing(self, now):
+        """Oldest unfinished message that is due. One that is waiting holds up no others."""
+        return self._one("SELECT o.*, p.name, p.phone, p.lid, p.slot FROM outbox o "
                          "JOIN people p ON p.id=o.person_id "
-                         "WHERE status IN ('pending','uncertain') ORDER BY o.id LIMIT 1")
+                         "WHERE status IN ('pending','uncertain') AND retry_at<=? "
+                         "ORDER BY o.id LIMIT 1", now)
 
-    def set_send_status(self, outbox_id, status, wa_id=None, error=None):
-        self._run("UPDATE outbox SET status=?, wa_id=COALESCE(?,wa_id), error=? WHERE id=?",
-                  status, wa_id, error, outbox_id)
+    def set_send_status(self, outbox_id, status, wa_id=None, error=None, retry_at=0):
+        self._run("UPDATE outbox SET status=?, wa_id=COALESCE(?,wa_id), error=?, retry_at=? "
+                  "WHERE id=?", status, wa_id, error, retry_at, outbox_id)
+
+    def begin_send(self, outbox_id):
+        """Any id left from an earlier try no longer applies."""
+        self._run("UPDATE outbox SET status='sending', wa_id=NULL, attempts=attempts+1 WHERE id=?",
+                  outbox_id)
+
+    def retry_failed(self, outbox_id):
+        self._run("UPDATE outbox SET status='pending', attempts=0, retry_at=0, error=NULL "
+                  "WHERE id=? AND status='failed'", outbox_id)
 
     def recover_interrupted_sends(self):
         """After a crash we cannot know whether a send in progress went out."""
-        self._run("UPDATE outbox SET status='uncertain' WHERE status='sending'")
+        self._run("UPDATE outbox SET status='uncertain', retry_at=0 WHERE status='sending'")
 
     def outbox(self, limit=20):
         return self._all("SELECT o.*, p.name FROM outbox o JOIN people p ON p.id=o.person_id "
@@ -130,3 +196,19 @@ class Store:
     def outgoing_file(self, outbox_id):
         row = self._one("SELECT path FROM outbox WHERE id=?", outbox_id)
         return row["path"] if row else None
+
+    # archive
+    def unarchived(self, limit=200):
+        return self._all(
+            "SELECT 'outbox' box, o.id, o.path, o.created_at at, p.name FROM outbox o "
+            "JOIN people p ON p.id=o.person_id WHERE o.archived_at IS NULL UNION ALL "
+            "SELECT 'inbox', i.id, i.path, i.sent_at, p.name FROM inbox i "
+            "JOIN people p ON p.id=i.person_id WHERE i.archived_at IS NULL ORDER BY at LIMIT ?", limit)
+
+    def unarchived_count(self) -> int:
+        return self._one("SELECT (SELECT COUNT(*) FROM outbox WHERE archived_at IS NULL) + "
+                         "(SELECT COUNT(*) FROM inbox WHERE archived_at IS NULL) n")["n"]
+
+    def set_archived(self, box, row_id, now):
+        assert box in ("outbox", "inbox")
+        self._run(f"UPDATE {box} SET archived_at=? WHERE id=?", now, row_id)

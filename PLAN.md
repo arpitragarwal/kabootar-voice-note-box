@@ -37,14 +37,17 @@ The extra bus has no pull-up resistors on the Pi, but each board carries its own
 
 ### 1. WhatsApp link: wacli, not written by us
 
-Version 0.29.0 has what we need, according to its docs:
+*Built 2026-12-21 in `whatsapp.py`. Tested against a stand-in and against the real program with no account linked; not yet against live WhatsApp.*
 
-- `sync --follow --download-media --max-reconnect 0` stays connected and downloads audio.
+How it uses wacli 0.29.0:
+
+- `sync --follow --max-reconnect 0` stays connected. We leave out `--download-media`, so nothing from strangers is ever downloaded; `boxd` fetches each approved person's audio itself.
+- New messages are read once a second from wacli's own database, read-only. No webhook is needed for that, so none can be missed.
 - `send voice` sends a real voice note (OGG/Opus) with length and waveform.
 - `chats mark-read --receipts --through-message-id` marks only the messages he has played. Blue ticks still need confirming on a relative's phone.
-- A `logged_out` event tells us when the box needs relinking.
+- A `logged_out` event tells us when the box needs relinking, which is done on the settings page with a code.
 
-It releases often, so we pin one version and upgrade deliberately.
+It releases often and we read its database, so `boxd` refuses any other version. Upgrade deliberately: run the tests against the new one first.
 
 ### 2. `boxd`: the main program
 
@@ -53,25 +56,29 @@ It releases often, so we pin one version and upgrade deliberately.
 | `controller` | Decides what each press does (rules below). Pure logic, fully tested. |
 | `sim` | On-screen buttons and fake relatives, so everything runs on the Mac. Real buttons and lights come in milestone 4. |
 | `audio` | Records, detects speech and silence, plays, plays chimes, converts formats. |
-| `transport` | Talks to wacli. Has a fake version for tests. |
+| `transport` | What a link to relatives must do. `whatsapp` is the real one, through wacli. |
+| `box` | Puts the pieces together. |
 | `mailman` | Sends and receives in the background, retries when offline, ignores anyone not approved. |
-| `store` | SQLite: people, inbox, outbox. Survives power cuts. |
+| `store` | SQLite: people, inbox, outbox, settings. Survives power cuts. |
 | `config` | Message length, messages per hour, quiet hours, volume. |
+| `settings` | The settings page. |
+| `archive` | Copies messages to Google Drive. |
 
 Rules that matter for not losing or duplicating messages:
 
-- **Webhooks are only a hint.** wacli does not retry failed ones, so `boxd` also checks wacli's message list regularly and at startup.
-- **Recordings are saved to disk before sending.** Offline messages wait in the outbox.
-- **Uncertain sends are not blindly repeated.** If we can't tell whether it went, check the message list first.
-- **Match people by both WhatsApp identities.** WhatsApp uses a phone number and a hidden ID (LID); matching on number alone could ignore a real relative.
+- **Recordings are saved to disk before sending.** Offline messages wait in the outbox. One stuck message never holds up the others.
+- **Uncertain sends are not blindly repeated.** wacli lists a message only once WhatsApp confirms it, so its message list cannot settle a lost confirmation. It does note the message's ID just before sending. No ID means it never left, so send again. With an ID, wait up to 10 minutes for a delivery receipt, and send again only if none comes. If the relative's phone was off all that time, they could get it twice.
+- **Match people by both WhatsApp identities.** WhatsApp uses a phone number and a hidden ID (LID). Voice notes from anyone we can't match are kept waiting and shown on the settings page, and play once a parent adds that person.
 
 ### 3. Settings page
 
-On home Wi-Fi, with a password: people, button assignments, volume, quiet hours, limits, recent messages, connection status.
+*Built 2026-12-21.* On home Wi-Fi, with a password: people, button assignments, volume, quiet hours, limits, recent messages, linking, connection status. It is plain http, so it must never be opened to the internet.
 
 ### 4. Archive
 
-Full-quality FLAC of his messages, relatives' as received, one folder per month. Uses `rclone copy`, which adds files and never deletes from the cloud. Local copies go only after the upload is verified.
+Full-quality FLAC of his messages, relatives' as received, one folder per month. Uses `rclone copy --immutable`, which adds files and never changes or deletes any in the cloud, then `rclone check` before counting a message as archived. *Built 2026-12-21 and tested with a stand-in; still to run with real rclone and Google Drive.*
+
+Nothing is deleted from the box yet. At 30 messages of 15 seconds a day, a 32 GB card lasts roughly three years.
 
 ### 5. Running unattended
 
@@ -99,19 +106,21 @@ Two of the proposal's open questions are settled here as defaults: **press, not 
 | # | Milestone | Needs | Done when |
 |---|---|---|---|
 | 1 | **Box in software, on the Mac.** `boxd` with on-screen buttons, the Mac's mic and speaker, and fake relatives. *Built 2026-12-21; still to try with a real voice* | Nothing | Every row in the table above works and is tested |
-| 2 | **Real WhatsApp, from the Mac** | Box number on the spare phone; Arpit's own WhatsApp plays the relative | Voice notes go both ways; ticks, identity matching and offline catch-up checked |
+| 2 | **Real WhatsApp, from the Mac.** *Software built 2026-12-21; the live test waits for the SIM, ordered the same day* | Box number on the spare phone; Arpit's own WhatsApp plays the relative | Voice notes go both ways; ticks, identity matching and offline catch-up checked |
 | 3 | **Move to the Pi 5** | Pi, SD card, supply, USB mic and speaker | Starts on boot and recovers from pulled power and lost Wi-Fi |
 | 4 | **One real button** | 1 board, 1 button, cables | Press works, and the light is bright enough. Then buy the rest |
-| 5 | **Archive, settings page, alerts** | Google Drive sign-in | Set up entirely from a phone browser |
+| 5 | **Archive, settings page, alerts.** *Archive and settings page built 2026-12-21; alerts not started* | Google Drive sign-in | Set up entirely from a phone browser |
 | 6 | **Case and full set of buttons** | Remaining parts, box | Screwed shut, no reachable small parts, temperature OK |
 | 7 | **Trial with two relatives, then everyone** | – | A week with no lost messages |
+
+Live checks for milestone 2: linking by code; a voice note each way that shows as a voice note; grey ticks on arrival and blue ones only after he listens; the hidden ID matched to the right person; Wi-Fi off and on in both directions; a relative the box has never heard from first.
 
 Milestone 2 is the one that could sink the project, so buy nothing beyond the number until it passes.
 
 ## Shopping list
 
 **Now**
-- Prepaid US line or eSIM for the box's number. It must pass WhatsApp verification; never use a family member's number.
+- ~~Prepaid US line or eSIM for the box's number.~~ Ordered 2026-12-21. It must pass WhatsApp verification; never use a family member's number.
 
 **After milestone 2**
 - 32 GB microSD card, if there isn't one. The power supply is on hand; check its label says 5V/5A (27W)
@@ -128,11 +137,11 @@ Milestone 2 is the one that could sink the project, so buy nothing beyond the nu
 - **WhatsApp bans the number.** wacli is unofficial. Each relative messages the box first, volume stays low, and `transport` is replaceable so Telegram remains a fallback.
 - **Silence detection in a noisy house.** A TV may keep recordings running. The 60 s cap limits it; tune with real recordings.
 - **Box is logged out if the spare phone sits unused.** Open WhatsApp on it weekly.
+- **Linking may fail if WhatsApp asks for a passkey.** wacli cannot do that step yet, so don't add a passkey to the box's WhatsApp account.
 
 ## Still to decide
 
 | Decision | Needed by |
 |---|---|
-| Phone line for the box's number | Milestone 2 |
 | How many people at launch (4 or fewer needs only one board) | Milestone 6 |
 | Wooden or 3D-printed case | Milestone 6 |

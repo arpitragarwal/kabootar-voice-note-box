@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["boxd"]
-package-data = { boxd = ["sim.html"] }
+package-data = { boxd = ["sim.html", "settings.html"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

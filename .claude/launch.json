@@ -4,7 +4,7 @@
     {
       "name": "simulator-silent",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": ["-m", "boxd.sim", "--silent", "--port", "8738", "--data", "silent-data"],
+      "runtimeArgs": ["-m", "boxd.sim", "--silent", "--port", "8738", "--settings-port", "8781", "--data", "silent-data"],
       "port": 8738
     }
   ]

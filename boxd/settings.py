@@ -1,0 +1,222 @@
+"""The settings page: people, volume, quiet hours, linking, recent messages.
+
+Meant for the home Wi-Fi only. It is plain http, so anyone who can watch the
+network's traffic could read the password; never forward this port to the internet.
+"""
+import hashlib
+import hmac
+import json
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+
+PAGE = Path(__file__).with_name("settings.html")
+BUTTONS = 8
+STAY_IN_S = 30 * 86400
+TRIES, COOL_DOWN_S = 5, 60
+
+
+class Refused(Exception):
+    """Shown to the parent as it is."""
+
+
+def _hash(password, salt):
+    return hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2**14, r=8, p=1).hex()
+
+
+def clean_phone(text):
+    text = str(text).strip()
+    digits = re.sub(r"[\s().-]", "", text)
+    if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
+        raise Refused("Start the number with + and the country code, like +1 555 010 0001.")
+    return digits
+
+
+class Settings:
+    def __init__(self, box, archive, host, port, clock=time.time):
+        self.box, self.store, self.archive, self.clock = box, box.store, archive, clock
+        self._sessions, self._misses, self._lock = {}, [], threading.Lock()
+        self.server = self._make_server(host, port)
+
+    # password
+    def first_password(self):
+        """Makes one on the very first run. None after that."""
+        return None if self.store.setting("password") else self.new_password()
+
+    def new_password(self):
+        password = "-".join("".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789")
+                                    for _ in range(4)) for _ in range(3))
+        self._save_password(password)
+        return password
+
+    def _save_password(self, password):
+        salt = secrets.token_hex(16)
+        self.store.save_setting("password", {"salt": salt, "hash": _hash(password, salt)})
+        with self._lock:
+            self._sessions.clear()
+
+    def _check(self, password):
+        with self._lock:
+            now = self.clock()
+            self._misses = [t for t in self._misses if t > now - COOL_DOWN_S]
+            if len(self._misses) >= TRIES:
+                raise Refused("Too many wrong passwords. Wait a minute.")
+            self._misses.append(now)      # counted first, so parallel guesses gain nothing
+        saved = self.store.setting("password")
+        if not hmac.compare_digest(_hash(str(password)[:200], saved["salt"]), saved["hash"]):
+            raise Refused("Wrong password.")
+        with self._lock:
+            self._misses.clear()
+
+    def _new_session(self):
+        token = secrets.token_urlsafe(32)
+        with self._lock:
+            self._sessions[token] = self.clock() + STAY_IN_S
+        return token
+
+    def _signed_in(self, token):
+        with self._lock:
+            return self._sessions.get(token, 0) > self.clock()
+
+    # what the page shows
+    def state(self):
+        people = {p["id"]: p for p in self.store.people()}
+        strangers = {}
+        for m in self.box.mailman.strangers:
+            strangers[m.sender] = {"ids": list(m.sender), "name": m.name, "at": m.sent_at,
+                                   "count": strangers.get(m.sender, {}).get("count", 0) + 1}
+        recent = [{"way": "to", "id": r["id"], "name": r["name"], "at": r["created_at"],
+                   "status": r["status"], "why": r["error"]} for r in self.store.outbox(30)]
+        recent += [{"way": "from", "id": r["id"], "name": r["name"], "at": r["sent_at"],
+                    "status": "unplayable" if r["failed"] else
+                              "heard" if r["played_at"] else "waiting"}
+                   for r in self.store.inbox(30)]
+        return {"link": self.box.transport.status(), "archive": self.archive.status(),
+                "config": self.box.cfg.as_dict(), "buttons": BUTTONS,
+                "people": [{k: p[k] for k in ("id", "name", "slot", "phone", "lid")}
+                           for p in people.values()],
+                "strangers": sorted(strangers.values(), key=lambda s: -s["at"])[:10],
+                "recent": sorted(recent, key=lambda r: -r["at"])[:30]}
+
+    # what the page can do
+    def do(self, action, body):
+        handler = {"config": self.box.configure, "person": self._person, "remove": self._remove,
+                   "pair": self._pair, "retry": lambda b: self.store.retry_failed(int(b["id"])),
+                   "password": self._change_password}.get(action)
+        if not handler:
+            raise Refused("Unknown action.")
+        try:
+            handler(body)
+        except (KeyError, TypeError, AttributeError) as e:
+            raise Refused("Something was missing from that request.") from e
+        except ValueError as e:
+            raise Refused(str(e)) from e
+
+    def _person(self, body):
+        name = " ".join(str(body["name"]).split())[:40]
+        slot = int(body["slot"])
+        if not name:
+            raise Refused("Give them a name.")
+        if not 0 <= slot < BUTTONS:
+            raise Refused("Choose a button.")
+        lid = body.get("lid") or None
+        if lid and not re.fullmatch(r"\d+@lid", str(lid)):
+            raise Refused("That WhatsApp id is not valid.")
+        phone = clean_phone(body["phone"]) if body.get("phone") else None
+        if not (phone or lid):
+            raise Refused("Add their phone number.")
+        person_id = body.get("id")
+        old = {p["id"]: p for p in self.store.people()}.get(person_id)
+        if person_id is not None and not old:
+            raise Refused("That person was already removed.")
+        try:
+            if old:
+                # A new number is a new account, so the old hidden id no longer fits.
+                self.store.edit_person(person_id, name, slot, phone,
+                                       lid or (old["lid"] if phone == old["phone"] else None))
+            else:
+                self.store.add_person(name, slot, phone, lid)
+        except sqlite3.IntegrityError as e:
+            raise Refused("Someone else already has that button." if "slot" in str(e)
+                          else "Someone else already has that number.") from e
+
+    def _remove(self, body):
+        self.store.remove_person(int(body["id"]))
+
+    def _pair(self, body):
+        if not hasattr(self.box.transport, "pair"):
+            raise Refused("The simulator's fake relatives need no linking.")
+        self.box.transport.pair(clean_phone(body["phone"]))
+
+    def _change_password(self, body):
+        self._check(body["old"])
+        if not 10 <= len(str(body["new"])) <= 200:
+            raise Refused("Use at least 10 characters.")
+        self._save_password(str(body["new"]))
+
+    def _make_server(self, host, port):
+        settings = self
+
+        class Handler(BaseHTTPRequestHandler):
+            timeout = 20
+
+            def log_message(self, *_):
+                pass
+
+            def reply(self, body, code=200, kind="application/json", cookie=None):
+                data = body if isinstance(body, bytes) else json.dumps(body).encode()
+                self.send_response(code)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Frame-Options", "DENY")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                if cookie is not None:
+                    self.send_header("Set-Cookie", cookie)
+                self.end_headers()
+                self.wfile.write(data)
+
+            def signed_in(self):
+                cookies = SimpleCookie(self.headers.get("Cookie", ""))
+                return "box" in cookies and settings._signed_in(cookies["box"].value)
+
+            def do_GET(self):
+                if self.path == "/":
+                    self.reply(PAGE.read_bytes(), kind="text/html; charset=utf-8")
+                elif self.path != "/api/state":
+                    self.reply({"error": "Not found."}, 404)
+                elif not self.signed_in():
+                    self.reply({"error": "Sign in first."}, 401)
+                else:
+                    self.reply(settings.state())
+
+            def do_POST(self):
+                size = int(self.headers.get("Content-Length") or 0)
+                # Other websites cannot send JSON here without the browser asking us first.
+                if self.headers.get("Content-Type") != "application/json" or not 0 < size < 65536:
+                    return self.reply({"error": "Bad request."}, 400)
+                raw = self.rfile.read(size)
+                try:
+                    body = json.loads(raw)
+                    if not isinstance(body, dict):
+                        raise Refused("Bad request.")
+                    if self.path == "/api/login":
+                        settings._check(body.get("password", ""))
+                        cookie = (f"box={settings._new_session()}; HttpOnly; SameSite=Strict; "
+                                  f"Path=/; Max-Age={STAY_IN_S}")
+                        return self.reply({"ok": True}, cookie=cookie)
+                    if not self.signed_in():
+                        return self.reply({"error": "Sign in first."}, 401)
+                    settings.do(self.path.removeprefix("/api/"), body)
+                    self.reply({"ok": True})
+                except (Refused, json.JSONDecodeError) as e:
+                    self.reply({"error": str(e) if isinstance(e, Refused) else "Bad request."}, 400)
+
+        return ThreadingHTTPServer((host, port), Handler)

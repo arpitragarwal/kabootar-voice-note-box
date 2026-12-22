@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kabootar settings</title>
+<style>
+:root { color-scheme: light; --ink: #1d2b2a; --soft: #5a6866; --line: #dde3e1; --go: #1d5c50; --bad: #a32a1c; }
+* { box-sizing: border-box; }
+body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 16px; background: #eef1f0; color: var(--ink); }
+main { max-width: 620px; margin: auto; }
+h1 { font-size: 22px; margin: 4px 0 12px; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+[hidden] { display: none !important; }
+label { display: block; margin-bottom: 10px; font-size: 14px; color: var(--soft); }
+label.tick { display: flex; gap: 10px; align-items: center; font-size: 16px; color: var(--ink); min-height: 32px; }
+input, select, button { font: inherit; }
+input:not([type=checkbox]):not([type=range]), select { display: block; width: 100%; min-height: 44px; padding: 8px 10px; margin-top: 4px; border: 1px solid #87918f; border-radius: 8px; background: #fff; color: var(--ink); }
+input[type=range] { display: block; width: 100%; height: 32px; accent-color: var(--go); }
+input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--go); }
+button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--go); border-radius: 8px; background: var(--go); color: #fff; cursor: pointer; }
+button.quiet { background: #fff; color: var(--go); }
+button.danger { background: #fff; color: var(--bad); border-color: var(--bad); }
+:focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.row { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.row button { flex: none; }
+.soft { color: var(--soft); font-size: 14px; }
+.bad { color: var(--bad); }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+#code { font: 600 30px/1.3 ui-monospace, monospace; letter-spacing: 2px; margin: 8px 0; }
+#toast { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 588px; margin: auto; padding: 12px 16px; border-radius: 8px; background: var(--ink); color: #fff; }
+#toast.bad { background: var(--bad); }
+form { margin: 0 0 12px; }
+p { margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kabootar</h1>
+
+  <section id="login" hidden>
+    <form id="login-form">
+      <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+      <button>Sign in</button>
+    </form>
+  </section>
+
+  <div id="page" hidden>
+    <section>
+      <h2>Status</h2>
+      <p id="link-text" role="status"></p>
+      <div id="code" hidden></div>
+      <form id="pair-form" hidden>
+        <p class="soft">On the box's phone, open WhatsApp, then Linked devices, Link a device, Link with phone number. Enter the box's own number here to get the code.</p>
+        <label>The box's number <input type="tel" name="phone" placeholder="+1 555 010 0001" required></label>
+        <button>Get a code</button>
+      </form>
+      <p id="archive-text" class="soft"></p>
+    </section>
+
+    <section>
+      <h2>People</h2>
+      <div id="people"></div>
+      <div id="strangers"></div>
+      <button id="add" class="quiet">Add someone</button>
+      <form id="person-form" hidden>
+        <input type="hidden" name="id"><input type="hidden" name="lid">
+        <label>Name <input name="name" maxlength="40" autocomplete="off" required></label>
+        <label id="phone-label">WhatsApp number <input type="tel" name="phone" placeholder="+91 98000 00001" autocomplete="off"></label>
+        <label>Button <select name="slot"></select></label>
+        <div class="buttons">
+          <button>Save</button>
+          <button type="button" class="quiet" id="cancel">Cancel</button>
+          <button type="button" class="danger" id="remove">Remove</button>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <h2>Sound and sleep</h2>
+      <form id="config-form">
+        <label>Volume <input type="range" name="volume" min="0.05" max="1" step="0.05"></label>
+        <label class="tick"><input type="checkbox" name="quiet_enabled"> Quiet hours</label>
+        <div class="pair">
+          <label>From <input type="time" name="quiet_start" required></label>
+          <label>Until <input type="time" name="quiet_end" required></label>
+          <label>Longest message (seconds) <input type="number" name="max_record_s" min="10" max="180" required></label>
+          <label>Stop after quiet (seconds) <input type="number" name="end_silence_s" min="1" max="10" step="0.5" required></label>
+          <label>Most messages an hour <input type="number" name="max_sends_per_hour" min="1" max="200" required></label>
+        </div>
+        <button>Save</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>Recent messages</h2>
+      <div id="recent"></div>
+    </section>
+
+    <section>
+      <h2>Password</h2>
+      <form id="password-form">
+        <label>Current password <input type="password" name="old" autocomplete="current-password" required></label>
+        <label>New password, at least 10 characters <input type="password" name="new" minlength="10" autocomplete="new-password" required></label>
+        <button class="quiet">Change password</button>
+      </form>
+    </section>
+  </div>
+</main>
+<div id="toast" role="alert" hidden></div>
+<script>
+const $ = id => document.getElementById(id);
+let state = null, configShown = "", timer, toastTimer;
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function toast(text, bad) {
+  $("toast").textContent = text; $("toast").className = bad ? "bad" : ""; $("toast").hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, bad ? 6000 : 2500);
+}
+async function send(action, body, done) {
+  let answer;
+  try {
+    const r = await fetch("/api/" + action, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    answer = {ok: r.ok, ...(await r.json())};
+  } catch { answer = {ok: false, error: "The box isn't answering."}; }
+  if (!answer.ok) toast(answer.error, true);
+  else { $("toast").hidden = true; if (done) toast(done); await refresh(); }
+  return answer.ok;
+}
+const when = at => new Date(at * 1000).toLocaleString([], {weekday: "short", hour: "numeric", minute: "2-digit"});
+
+function showLink(link) {
+  const texts = {connected: "WhatsApp is connected.", offline: "WhatsApp is not connected. Trying again.",
+    unlinked: "WhatsApp is not linked.", broken: "WhatsApp cannot start."};
+  let text = texts[link.state];
+  if (link.state === "pairing") text = link.code ? "Type this code on the box's phone:" : "Talking to WhatsApp…";
+  $("link-text").textContent = text + (link.why ? " " + link.why : "");
+  $("link-text").className = ["connected", "pairing"].includes(link.state) ? "" : "bad";
+  $("code").hidden = !link.code; $("code").textContent = link.code || "";
+  $("pair-form").hidden = link.state !== "unlinked";
+}
+function showArchive(a) {
+  $("archive-text").textContent = !a.on ? "Cloud archive is off."
+    : a.error ? "Archive problem: " + a.error
+    : `Archive: ${a.waiting ? a.waiting + " waiting" : "up to date"}` + (a.last_ok ? `, last checked ${when(a.last_ok)}.` : ".");
+  $("archive-text").classList.toggle("bad", !!a.error);
+}
+function row(title, note, button) {
+  const r = el("div", "", "row"), left = el("div");
+  left.append(el("div", title), el("div", note, "soft"));
+  r.append(left); if (button) r.append(button);
+  return r;
+}
+function showPeople() {
+  $("people").replaceChildren(...state.people.map(p => {
+    const b = el("button", "Edit", "quiet"); b.setAttribute("aria-label", "Edit " + p.name);
+    b.onclick = () => openPerson(p);
+    return row(p.name, `Button ${p.slot + 1}, ${p.phone || "number not known"}`, b);
+  }));
+  if (!state.people.length) $("people").append(el("p", "Nobody yet. The box only accepts messages from people you add.", "soft"));
+  $("strangers").replaceChildren(...state.strangers.map(s => {
+    const b = el("button", "Add", "quiet"), phone = s.ids.find(i => i.startsWith("+")), lid = s.ids.find(i => i.endsWith("@lid"));
+    b.onclick = () => openPerson({name: s.name, phone, lid});
+    return row(`Not added: ${s.name || phone || "unknown"}`, `${phone || "number hidden"}, ${s.count} voice note${s.count > 1 ? "s" : ""}, ${when(s.at)}`, b);
+  }));
+}
+function openPerson(p) {
+  const f = $("person-form"), taken = new Set(state.people.filter(x => x.id !== p.id).map(x => x.slot));
+  f.id.value = p.id ?? ""; f.lid.value = p.lid || ""; f.name.value = p.name || ""; f.phone.value = p.phone || "";
+  f.phone.required = !p.lid;
+  f.slot.replaceChildren(...[...Array(state.buttons).keys()].filter(i => !taken.has(i)).map(i => new Option(`Button ${i + 1}`, i)));
+  if (p.slot !== undefined) f.slot.value = p.slot;
+  $("remove").hidden = p.id === undefined; f.hidden = false; $("add").hidden = true; f.name.focus();
+}
+function closePerson() { $("person-form").hidden = true; $("add").hidden = false; }
+
+const STATUS = {pending: "waiting to send", sending: "sending", uncertain: "checking it arrived", sent: "sent", failed: "not sent",
+  heard: "heard", waiting: "not heard yet", unplayable: "could not be played"};
+function showRecent() {
+  $("recent").replaceChildren(...state.recent.map(m => {
+    let b = null;
+    if (m.status === "failed") { b = el("button", "Try again", "quiet"); b.onclick = () => send("retry", {id: m.id}, "Trying again"); }
+    return row(m.way === "to" ? `To ${m.name}` : `From ${m.name}`, `${when(m.at)}, ${STATUS[m.status]}${m.why && m.status !== "sent" ? ": " + m.why : ""}`, b);
+  }));
+  if (!state.recent.length) $("recent").append(el("p", "Nothing yet.", "soft"));
+}
+function showConfig() {
+  const now = JSON.stringify(state.config);
+  if (now === configShown) return;          // don't overwrite what is being edited
+  configShown = now;
+  for (const i of $("config-form").elements) if (i.name) i.type === "checkbox" ? i.checked = state.config[i.name] : i.value = state.config[i.name];
+}
+
+async function refresh() {
+  clearTimeout(timer);
+  try {
+    const r = await fetch("/api/state");
+    $("login").hidden = r.status !== 401; $("page").hidden = !r.ok;
+    if (r.status === 401) { state = null; configShown = ""; return; }
+    state = await r.json();
+    showLink(state.link); showArchive(state.archive); showPeople(); showRecent(); showConfig();
+  } catch { if (state) { $("link-text").textContent = "The box isn't answering."; $("link-text").className = "bad"; } }
+  timer = setTimeout(refresh, 3000);
+}
+const form = (id, fn) => $(id).addEventListener("submit", e => { e.preventDefault(); fn(e.target); });
+form("login-form", async f => { if (await send("login", {password: f.password.value})) f.reset(); });
+form("pair-form", f => send("pair", {phone: f.phone.value}));
+form("person-form", async f => {
+  const body = {name: f.name.value, phone: f.phone.value, lid: f.lid.value, slot: +f.slot.value};
+  if (f.id.value) body.id = +f.id.value;
+  if (await send("person", body, "Saved")) closePerson();
+});
+form("config-form", f => {
+  const body = {};
+  for (const i of f.elements) if (i.name) body[i.name] = i.type === "checkbox" ? i.checked : i.type === "time" ? i.value : +i.value;
+  send("config", body, "Saved");
+});
+form("password-form", async f => { if (await send("password", {old: f.old.value, new: f.new.value}, "Password changed. Sign in again.")) f.reset(); });
+$("add").onclick = () => openPerson({});
+$("cancel").onclick = closePerson;
+$("remove").onclick = async () => {
+  const f = $("person-form");
+  if (confirm(`Remove ${f.name.value}? The box will stop sending and playing their messages.`) && await send("remove", {id: +f.id.value}, "Removed")) closePerson();
+};
+refresh();
+</script>
+</body>
+</html>

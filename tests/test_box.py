@@ -9,7 +9,7 @@ from boxd.config import Config
 from boxd.controller import Controller, State
 from boxd.mailman import Mailman
 from boxd.store import Store
-from boxd.transport import Incoming, Offline, Rejected
+from boxd.transport import Incoming, NotSent, Offline, Rejected, Unsure
 
 NOON = datetime(2026, 12, 21, 12).timestamp()
 
@@ -253,7 +253,7 @@ def test_unassigned_button_does_nothing(rig):
 # delivery
 class Wire:
     def __init__(self):
-        self.sent, self.inbox, self.acked = [], [], []
+        self.sent, self.inbox, self.acked, self.heard = [], [], [], []
         self.error = self.found = None
 
     def send_voice(self, to, ogg, seconds, waveform):
@@ -263,7 +263,17 @@ class Wire:
         return f"id{len(self.sent)}"
 
     def find_sent(self, *_):
+        if isinstance(self.found, Exception):
+            raise self.found
         return self.found
+
+    def collect(self, m):
+        return f"{m.wa_id}.ogg"
+
+    def mark_heard(self, chat, wa_id):
+        if self.error:
+            raise self.error
+        self.heard.append((chat, wa_id))
 
     def fetch(self):
         return list(self.inbox)
@@ -275,7 +285,8 @@ class Wire:
 @pytest.fixture
 def post(rig):
     rig.wire = Wire()
-    rig.mail = Mailman(rig.store, rig.wire, rig.tmp, log=lambda *_: None)
+    rig.mail = Mailman(rig.store, rig.wire, rig.tmp, log=lambda *_: None,
+                       clock=lambda: NOON + rig.t)
     rig.flac = rig.tmp / "a.flac"
     sf.write(str(rig.flac), voice(3), RATE)
     return rig
@@ -328,10 +339,91 @@ def test_bad_recording_or_rejection_does_not_block_others(post):
 
 
 def test_only_approved_people_and_no_duplicates(post):
-    m = lambda i, *who: Incoming(i, who, post.flac, NOON)
+    m = lambda i, *who: Incoming("chat", i, who, NOON)
     post.wire.inbox = [m("1", "+1"), m("1", "+1"), m("2", "1@lid"), m("3", "+999")]
     post.mail.receive()
-    assert post.store.unplayed_counts() == {0: 2} and post.wire.acked == ["1", "1", "2", "3"]
+    assert post.store.unplayed_counts() == {0: 2} and post.wire.acked == ["1", "1", "2"]
+    assert [s.sender for s in post.mail.strangers] == [("+999",)]
+
+
+def test_waiting_messages_do_not_block_others(post):
+    for person in (post.gran, post.nani):
+        post.store.queue_send(person, post.flac, NOON)
+    post.wire.error = NotSent("busy")
+    post.mail._send(post.store.next_outgoing(NOON))
+    post.wire.error = None
+    post.mail.send_all()
+    assert status(post) == ["pending", "sent"]
+    post.t += 31
+    post.mail.send_all()
+    assert status(post) == ["sent", "sent"]
+
+
+def test_unsure_stays_unsure_until_settled(post):
+    post.store.queue_send(post.gran, post.flac, NOON)
+    post.wire.error, post.wire.found = Unsure("w1"), Unsure("w1")
+    for _ in range(5):
+        post.mail.send_all()
+        post.t += 20
+    assert status(post) == ["uncertain"] and post.store.outbox()[0]["wa_id"] == "w1"
+    post.wire.error, post.wire.found = None, "w1"
+    post.mail.send_all()
+    assert status(post) == ["sent"] and post.wire.sent == []
+
+
+def test_blue_ticks_wait_for_him_to_listen(post):
+    post.wire.inbox = [Incoming("chat", "1", ("+1",), NOON)]
+    post.mail.receive()
+    post.mail.tick_heard()
+    assert post.wire.heard == []
+    post.store.mark_played(1, NOON)
+    post.wire.error = Offline()
+    with pytest.raises(Offline):
+        post.mail.tick_heard()
+    post.wire.error = None
+    post.mail.tick_heard()
+    post.mail.tick_heard()
+    assert post.wire.heard == [("chat", "1")]
+
+
+def test_removed_person(post):
+    post.arrives(post.gran)
+    post.store.queue_send(post.gran, post.flac, NOON)
+    post.store.remove_person(post.gran)
+    post.mail.send_all()
+    assert status(post) == ["failed"] and post.wire.sent == []
+    assert post.store.unplayed_counts() == {} and post.store.person_for(["+1"]) is None
+    assert post.store.add_person("Granny", 3, "+1", "1@lid") == post.gran
+    assert post.store.unplayed_counts() == {3: 1}
+
+
+def test_opens_a_box_from_the_first_version(tmp_path):
+    import sqlite3
+    from boxd.store import SCHEMA
+    db = sqlite3.connect(tmp_path / "old.db")
+    db.executescript(SCHEMA)
+    db.execute("INSERT INTO people VALUES (1, 'Gran', 0, '+1', NULL)")
+    db.execute("INSERT INTO inbox (wa_id, person_id, path, sent_at) VALUES ('m', 1, 'x', 5)")
+    db.commit()
+    db.close()
+    for _ in range(2):
+        store = Store(tmp_path / "old.db")
+        assert store.unplayed_counts() == {0: 1} and store.next_outgoing(0) is None
+        store.close()
+
+
+def test_settings_are_checked_together():
+    cfg = Config()
+    with pytest.raises(ValueError):
+        cfg.update({"volume": 0.5, "quiet_start": "25:00"})
+    for bad in ({"volume": 9}, {"volume": True}, {"nonsense": 1}, {"quiet_enabled": "yes"}):
+        with pytest.raises(ValueError):
+            cfg.update(bad)
+    assert cfg == Config()
+    cfg.update({"volume": 0.5, "quiet_start": "20:15"})
+    again = Config()
+    again.update(cfg.as_dict())
+    assert again == cfg and again.quiet_start == clock(20, 15)
 
 
 def test_voice_note_format(tmp_path):

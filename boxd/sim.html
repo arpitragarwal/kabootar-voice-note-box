@@ -20,6 +20,7 @@ h2 { font-size: 16px; margin: 0 0 10px; }
 .key.pulse { animation: pulse .9s infinite alternate; }
 @keyframes pulse { to { background: #ff5a43; box-shadow: 0 0 26px 6px #ffe9a8; } }
 .panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+[hidden] { display: none; }
 section { background: #fff; border-radius: 12px; padding: 16px; min-width: 0; }
 select, input[type=text], .send { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; margin-bottom: 8px; border: 1px solid #87918f; border-radius: 6px; background: #fff; color: inherit; }
 .send { background: #1d5c50; color: #fff; border: 0; cursor: pointer; }
@@ -35,7 +36,7 @@ audio { width: 100%; height: 34px; margin-top: 4px; }
   <div id="status" role="status">Connecting…</div>
   <div id="box"></div>
   <div class="panels">
-    <section>
+    <section id="fake">
       <h2>Be a relative</h2>
       <form id="says">
         <select id="who" aria-label="Relative"></select>
@@ -54,7 +55,7 @@ audio { width: 100%; height: 34px; margin-top: 4px; }
 const $ = id => document.getElementById(id);
 const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
 const keys = {};
-let shown = "", down = null;
+let shown = "", built = "", down = null;
 
 function letGo() { if (down !== null) { post("/release", {slot: down}); down = null; } }
 function pushDown(slot) { if (down === null) { down = slot; post("/press", {slot}); } }
@@ -64,6 +65,8 @@ addEventListener("blur", letGo);
 addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") letGo(); });
 
 function build(people) {
+  $("box").replaceChildren(); $("who").replaceChildren();
+  for (const slot in keys) delete keys[slot];
   for (const p of people) {
     const wrap = document.createElement("div"), key = document.createElement("button");
     wrap.className = "person";
@@ -80,7 +83,7 @@ function build(people) {
   }
 }
 
-const STATUS = {pending: "waiting to send", sending: "sending", uncertain: "checking", sent: "delivered", failed: "failed"};
+const STATUS = {pending: "waiting to send", sending: "sending", uncertain: "checking", sent: "sent", failed: "failed"};
 function showSent(list) {
   const now = JSON.stringify(list);
   if (now === shown || !list.length) return;
@@ -100,10 +103,13 @@ function showSent(list) {
 async function refresh() {
   try {
     const s = await (await fetch("/state")).json();
-    if (!Object.keys(keys).length) build(s.people);
+    const names = JSON.stringify(s.people);
+    if (names !== built) { built = names; build(s.people); }
     for (const [slot, key] of Object.entries(keys)) key.className = "key " + (s.lights[slot] || "");
+    $("fake").hidden = s.real;
+    const link = s.real && s.link !== "connected" ? ` (WhatsApp is ${s.link})` : "";
     $("status").textContent = {
-      idle: s.quiet ? "Asleep (quiet hours)" : "Ready",
+      idle: (s.quiet ? "Asleep (quiet hours)" : s.people.length ? "Ready" : "Add people on the settings page") + link,
       starting: `Get ready to talk to ${s.person}`,
       recording: `Recording for ${s.person}. Stops when quiet, or press again`,
       playing: `Playing ${s.person}'s message`}[s.state];
