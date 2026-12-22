@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kabootar simulator</title>
+<style>
+:root { color-scheme: light; }
+body { font: 16px/1.45 system-ui, sans-serif; margin: 0; padding: 24px; background: #eef1f0; color: #1d2b2a; }
+main { max-width: 860px; margin: auto; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+#status { margin: 4px 0 16px; min-height: 1.45em; }
+#box { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px 12px; padding: 24px 16px; background: #d9a86a; border-radius: 16px; }
+.person { text-align: center; font-weight: 600; }
+.key { display: block; width: 84px; height: 84px; margin: 0 auto 8px; border-radius: 50%; border: 7px solid #33302c; background: #7d2b25; cursor: pointer; touch-action: none; }
+.key:focus-visible { outline: 3px solid #0b57d0; outline-offset: 3px; }
+.key:active { transform: scale(.95); }
+.key.on { background: #ff5a43; box-shadow: 0 0 26px 6px #ffe9a8; }
+.key.pulse { animation: pulse .9s infinite alternate; }
+@keyframes pulse { to { background: #ff5a43; box-shadow: 0 0 26px 6px #ffe9a8; } }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+section { background: #fff; border-radius: 12px; padding: 16px; min-width: 0; }
+select, input[type=text], .send { font: inherit; padding: 8px; width: 100%; box-sizing: border-box; margin-bottom: 8px; border: 1px solid #87918f; border-radius: 6px; background: #fff; color: inherit; }
+.send { background: #1d5c50; color: #fff; border: 0; cursor: pointer; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { padding: 8px 0; border-top: 1px solid #dde3e1; }
+audio { width: 100%; height: 34px; margin-top: 4px; }
+@media (max-width: 620px) { body { padding: 12px; } .panels { grid-template-columns: 1fr; } #box { gap: 16px 4px; padding: 16px 8px; } .key { width: 62px; height: 62px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Kabootar simulator</h1>
+  <div id="status" role="status">Connecting…</div>
+  <div id="box"></div>
+  <div class="panels">
+    <section>
+      <h2>Be a relative</h2>
+      <form id="says">
+        <select id="who" aria-label="Relative"></select>
+        <input type="text" id="text" aria-label="Message" value="Hello sweetheart! What did you do today?" maxlength="500" required>
+        <button class="send">Send him a voice note</button>
+      </form>
+      <label><input type="checkbox" id="offline"> Wi-Fi is down</label>
+    </section>
+    <section>
+      <h2>What relatives received</h2>
+      <ul id="sent"><li>Nothing yet. Press a button and talk.</li></ul>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+const keys = {};
+let shown = "", down = null;
+
+function letGo() { if (down !== null) { post("/release", {slot: down}); down = null; } }
+function pushDown(slot) { if (down === null) { down = slot; post("/press", {slot}); } }
+addEventListener("pointerup", letGo);
+addEventListener("pointercancel", letGo);
+addEventListener("blur", letGo);
+addEventListener("keyup", e => { if (e.key === " " || e.key === "Enter") letGo(); });
+
+function build(people) {
+  for (const p of people) {
+    const wrap = document.createElement("div"), key = document.createElement("button");
+    wrap.className = "person";
+    key.className = "key";
+    key.setAttribute("aria-label", p.name);
+    key.addEventListener("pointerdown", () => pushDown(p.slot));
+    key.addEventListener("keydown", e => {
+      if ((e.key === " " || e.key === "Enter") && !e.repeat) pushDown(p.slot);
+    });
+    wrap.append(key, p.name);
+    $("box").append(wrap);
+    keys[p.slot] = key;
+    $("who").add(new Option(p.name, p.slot));
+  }
+}
+
+const STATUS = {pending: "waiting to send", sending: "sending", uncertain: "checking", sent: "delivered", failed: "failed"};
+function showSent(list) {
+  const now = JSON.stringify(list);
+  if (now === shown || !list.length) return;
+  shown = now;
+  $("sent").replaceChildren(...list.map(m => {
+    const li = document.createElement("li");
+    li.append(`${m.to}, ${new Date(m.at * 1000).toLocaleTimeString()}: ${STATUS[m.status]}`);
+    if (m.status === "sent") {
+      const a = document.createElement("audio");
+      a.controls = true; a.preload = "none"; a.src = "/sent/" + m.id;
+      li.append(a);
+    }
+    return li;
+  }));
+}
+
+async function refresh() {
+  try {
+    const s = await (await fetch("/state")).json();
+    if (!Object.keys(keys).length) build(s.people);
+    for (const [slot, key] of Object.entries(keys)) key.className = "key " + (s.lights[slot] || "");
+    $("status").textContent = {
+      idle: s.quiet ? "Asleep (quiet hours)" : "Ready",
+      starting: `Get ready to talk to ${s.person}`,
+      recording: `Recording for ${s.person}. Stops when quiet, or press again`,
+      playing: `Playing ${s.person}'s message`}[s.state];
+    $("offline").checked = s.offline;
+    showSent(s.sent);
+  } catch { $("status").textContent = "The simulator isn't running"; }
+  setTimeout(refresh, 150);
+}
+$("says").addEventListener("submit", e => { e.preventDefault(); post("/says", {slot: +$("who").value, text: $("text").value}); });
+$("offline").addEventListener("change", e => post("/offline", {on: e.target.checked}));
+refresh();
+</script>
+</body>
+</html>

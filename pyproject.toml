@@ -1,0 +1,20 @@
+[project]
+name = "boxd"
+version = "0.1.0"
+description = "Kabootar: photo buttons that send and play voice notes"
+requires-python = ">=3.11"
+dependencies = ["numpy", "sounddevice", "soundfile"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["boxd"]
+package-data = { boxd = ["sim.html"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

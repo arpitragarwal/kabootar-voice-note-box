@@ -1,0 +1,342 @@
+from datetime import datetime, time as clock
+
+import numpy as np
+import pytest
+import soundfile as sf
+
+from boxd.audio import RATE, SilentAudio, make_voice_note
+from boxd.config import Config
+from boxd.controller import Controller, State
+from boxd.mailman import Mailman
+from boxd.store import Store
+from boxd.transport import Incoming, Offline, Rejected
+
+NOON = datetime(2026, 12, 21, 12).timestamp()
+
+
+def voice(secs, level=0.2):
+    """Speech-like: noise in syllables with short gaps."""
+    t = np.arange(int(secs * RATE)) / RATE
+    noise = np.random.default_rng(1).normal(0, level, len(t))
+    return (noise * ((t % 0.4) < 0.28)).astype(np.float32)
+
+
+def hush(secs, level=0.0):
+    return np.random.default_rng(2).normal(0, level, int(secs * RATE)).astype(np.float32)
+
+
+class Rig:
+    def __init__(self, tmp):
+        self.t, self.tmp = 0.0, tmp
+        self.cfg = Config()
+        self.store = Store(tmp / "box.db")
+        self.gran = self.store.add_person("Gran", 0, "+1", "1@lid")
+        self.nani = self.store.add_person("Nani", 1, "+2")
+        self.audio = SilentAudio(lambda: self.t)
+        self.c = Controller(self.store, self.audio, self.cfg, tmp,
+                            lambda: NOON + self.t, lambda: self.t, log=lambda *_: None)
+
+    def run(self, secs):
+        for _ in range(round(secs / 0.02)):
+            self.t += 0.02
+            self.c.tick()
+
+    def tap(self, slot):
+        self.c.press(slot)
+        self.c.release(slot)
+
+    def arrives(self, person, secs=1.0, wa_id=None):
+        wa_id = wa_id or f"m{self.store.last_inbox_id()}"
+        path = self.tmp / f"{wa_id}.ogg"
+        sf.write(str(path), voice(secs), RATE, format="OGG", subtype="OPUS")
+        self.store.add_incoming(wa_id, person, path, NOON + self.t)
+        return path.name
+
+    def queued(self):
+        return self.store.outbox()
+
+
+@pytest.fixture
+def rig(tmp_path):
+    return Rig(tmp_path)
+
+
+# recording
+def test_talk_then_quiet_sends_to_that_person(rig):
+    rig.audio.mic = voice(4)
+    rig.tap(1)
+    rig.run(0.5)
+    assert rig.c.state is State.RECORDING and rig.c.lights() == {1: "pulse"}
+    rig.run(9)
+    assert rig.c.state is State.IDLE and rig.c.lights() == {}
+    [m] = rig.queued()
+    assert m["person_id"] == rig.nani and sf.info(m["path"]).duration == pytest.approx(7, abs=0.4)
+    assert rig.audio.log == ["go", "sent"]
+
+
+def test_short_pause_does_not_cut_him_off(rig):
+    rig.audio.mic = np.concatenate([voice(2), hush(2), voice(2)])
+    rig.tap(0)
+    rig.run(12)
+    [m] = rig.queued()
+    assert sf.info(m["path"]).duration > 8
+
+
+def test_second_press_stops_and_sends(rig):
+    rig.audio.mic = voice(30)
+    rig.tap(0)
+    rig.run(3)
+    rig.tap(0)
+    assert rig.c.state is State.IDLE and len(rig.queued()) == 1
+
+
+def test_other_button_ignored_while_recording(rig):
+    rig.audio.mic = voice(30)
+    rig.tap(0)
+    rig.run(3)
+    rig.tap(1)
+    assert rig.c.state is State.RECORDING and rig.c.person["slot"] == 0
+
+
+def test_stops_at_the_limit(rig):
+    rig.audio.mic = voice(90)
+    rig.tap(0)
+    rig.run(61)
+    [m] = rig.queued()
+    assert sf.info(m["path"]).duration == pytest.approx(60, abs=0.2)
+
+
+@pytest.mark.parametrize("noise", [0.0, 0.004, 0.015])
+def test_saying_nothing_sends_nothing(rig, noise):
+    rig.audio.mic = hush(30, noise)
+    rig.tap(0)
+    rig.run(8)
+    assert rig.c.state is State.IDLE and rig.queued() == []
+    assert not list(rig.tmp.glob("*.flac")) and not list(rig.tmp.glob("*.part"))
+
+
+def test_knock_is_not_speech(rig):
+    rig.audio.mic = np.concatenate([hush(1), np.full(int(RATE * .04), .9, np.float32), hush(9)])
+    rig.tap(0)
+    rig.run(8)
+    assert rig.queued() == []
+
+
+def test_talks_over_background_noise(rig):
+    rig.audio.mic = hush(20, 0.01) + np.concatenate([hush(1), voice(3), hush(16)])
+    rig.tap(0)
+    rig.run(9)
+    assert len(rig.queued()) == 1
+
+
+def test_unplugged_mic_cannot_hang_the_box(rig):
+    rig.tap(0)
+    rig.run(0.5)
+    stuck = rig.audio.recording()
+    rig.audio.recording = lambda: stuck
+    rig.run(63)
+    assert rig.c.state is State.IDLE
+
+
+def test_missing_mic_returns_to_idle(rig):
+    def broken(path):
+        raise OSError("no mic")
+    rig.audio.start_recording = broken
+    rig.tap(0)
+    rig.run(1)
+    assert rig.c.state is State.IDLE and rig.audio.log == ["go", "no"]
+
+
+# listening
+def test_lit_button_plays_oldest_first_then_goes_out(rig):
+    a, b = rig.arrives(rig.gran), rig.arrives(rig.gran)
+    rig.run(1)
+    assert rig.c.lights() == {0: "on"} and rig.audio.log == ["new"]
+    rig.tap(0)
+    rig.run(1.5)
+    assert rig.c.lights() == {0: "on"}
+    rig.run(2)
+    assert rig.audio.log == ["new", a, b] and rig.c.lights() == {}
+
+
+def test_mashing_does_not_skip(rig):
+    a = rig.arrives(rig.gran, 3)
+    rig.run(1)
+    for _ in range(20):
+        rig.tap(0)
+        rig.tap(1)
+        rig.run(0.1)
+    assert rig.c.state is State.PLAYING and rig.audio.log == ["new", a]
+
+
+def test_power_cut_while_playing_keeps_the_message(rig):
+    rig.arrives(rig.gran, 3)
+    rig.tap(0)
+    rig.run(1)
+    assert Store(rig.tmp / "box.db").unplayed_counts() == {0: 1}
+
+
+def test_broken_message_is_skipped(rig):
+    bad = rig.tmp / "bad.ogg"
+    bad.write_bytes(b"nope")
+    rig.store.add_incoming("bad", rig.gran, bad, NOON - 5)
+    good = rig.arrives(rig.gran)
+    rig.tap(0)
+    rig.run(2)
+    assert good in rig.audio.log and rig.c.lights() == {}
+
+
+def test_hold_replays_last_message_and_sends_nothing(rig):
+    a = rig.arrives(rig.gran)
+    rig.tap(0)
+    rig.run(2)
+    rig.c.press(0)
+    rig.run(3)
+    assert rig.audio.log[-1] == a and rig.c.state is State.PLAYING
+    rig.c.release(0)
+    rig.run(2)
+    assert rig.c.state is State.IDLE and rig.queued() == []
+
+
+def test_holding_while_talking_still_records(rig):
+    rig.arrives(rig.gran)
+    rig.tap(0)
+    rig.run(2)
+    rig.audio.mic = voice(4)
+    rig.c.press(0)
+    rig.run(9)
+    assert len(rig.queued()) == 1
+
+
+def test_no_chime_during_a_recording(rig):
+    rig.audio.mic = voice(4)
+    rig.tap(0)
+    rig.run(1)
+    rig.arrives(rig.nani)
+    rig.run(2)
+    assert "new" not in rig.audio.log
+    rig.run(7)
+    assert rig.audio.log == ["go", "sent", "new"]
+
+
+# limits
+def test_quiet_hours(rig):
+    rig.cfg.quiet_start, rig.cfg.quiet_end = clock(11), clock(13)
+    rig.arrives(rig.gran)
+    rig.tap(0)
+    rig.run(1)
+    assert rig.audio.log == [] and rig.c.lights() == {} and rig.c.state is State.IDLE
+    rig.t += 3600
+    assert rig.c.lights() == {0: "on"}
+
+
+def test_quiet_hours_span_midnight():
+    cfg = Config(quiet_start=clock(19, 30), quiet_end=clock(6, 30))
+    at = lambda h: cfg.is_quiet(datetime(2026, 12, 21, h).timestamp())
+    assert at(23) and at(3) and not at(12)
+
+
+def test_hourly_limit(rig):
+    rig.cfg.max_sends_per_hour = 2
+    for _ in range(2):
+        rig.store.queue_send(rig.gran, "x", NOON)
+    rig.tap(0)
+    rig.run(1)
+    assert rig.audio.log == ["no"] and rig.c.state is State.IDLE
+
+
+def test_unassigned_button_does_nothing(rig):
+    rig.tap(5)
+    assert rig.c.state is State.IDLE and rig.audio.log == []
+
+
+# delivery
+class Wire:
+    def __init__(self):
+        self.sent, self.inbox, self.acked = [], [], []
+        self.error = self.found = None
+
+    def send_voice(self, to, ogg, seconds, waveform):
+        if self.error:
+            raise self.error
+        self.sent.append((to, seconds, len(waveform)))
+        return f"id{len(self.sent)}"
+
+    def find_sent(self, *_):
+        return self.found
+
+    def fetch(self):
+        return list(self.inbox)
+
+    def ack(self, m):
+        self.acked.append(m.wa_id)
+
+
+@pytest.fixture
+def post(rig):
+    rig.wire = Wire()
+    rig.mail = Mailman(rig.store, rig.wire, rig.tmp, log=lambda *_: None)
+    rig.flac = rig.tmp / "a.flac"
+    sf.write(str(rig.flac), voice(3), RATE)
+    return rig
+
+
+def status(rig):
+    return [r["status"] for r in reversed(rig.queued())]
+
+
+def test_waits_offline_then_sends_once(post):
+    post.store.queue_send(post.nani, post.flac, NOON)
+    post.wire.error = Offline()
+    with pytest.raises(Offline):
+        post.mail.send_all()
+    assert status(post) == ["pending"]
+    post.wire.error = None
+    post.mail.send_all()
+    post.mail.send_all()
+    assert post.wire.sent == [("+2", 3, 64)] and status(post) == ["sent"]
+
+
+@pytest.mark.parametrize("found,sends", [("abc", 0), (None, 1)])
+def test_uncertain_send_is_checked_before_repeating(post, found, sends):
+    post.store.queue_send(post.gran, post.flac, NOON)
+    post.wire.error = TimeoutError()
+    with pytest.raises(TimeoutError):
+        post.mail.send_all()
+    assert status(post) == ["uncertain"]
+    post.wire.error, post.wire.found = None, found
+    post.mail.send_all()
+    assert len(post.wire.sent) == sends and status(post) == ["sent"]
+
+
+def test_crash_mid_send_becomes_uncertain(post):
+    i = post.store.queue_send(post.gran, post.flac, NOON)
+    post.store.set_send_status(i, "sending")
+    Mailman(post.store, post.wire, post.tmp)
+    assert status(post) == ["uncertain"]
+
+
+def test_bad_recording_or_rejection_does_not_block_others(post):
+    post.store.queue_send(post.gran, post.tmp / "gone.flac", NOON)
+    post.store.queue_send(post.gran, post.flac, NOON)
+    post.mail.send_all()
+    assert status(post) == ["failed", "sent"]
+    post.store.queue_send(post.gran, post.flac, NOON)
+    post.wire.error = Rejected("no")
+    post.mail.send_all()
+    assert status(post)[-1] == "failed"
+
+
+def test_only_approved_people_and_no_duplicates(post):
+    m = lambda i, *who: Incoming(i, who, post.flac, NOON)
+    post.wire.inbox = [m("1", "+1"), m("1", "+1"), m("2", "1@lid"), m("3", "+999")]
+    post.mail.receive()
+    assert post.store.unplayed_counts() == {0: 2} and post.wire.acked == ["1", "1", "2", "3"]
+
+
+def test_voice_note_format(tmp_path):
+    sf.write(str(tmp_path / "a.flac"), voice(2.4), RATE)
+    secs, bars = make_voice_note(tmp_path / "a.flac", tmp_path / "a.ogg")
+    info = sf.info(str(tmp_path / "a.ogg"))
+    assert (info.format, info.subtype, info.channels) == ("OGG", "OPUS", 1)
+    assert secs == 2 and len(bars) == 64 and max(bars) == 100 and min(bars) >= 0

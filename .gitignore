@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+# private recordings and WhatsApp keys
+*-data/
+.DS_Store
