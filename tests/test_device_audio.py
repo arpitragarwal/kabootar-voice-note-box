@@ -140,6 +140,27 @@ def test_finds_devices_plugged_in_after_starting(sd, tmp_path):
     assert (sd.played[2], sd.mic.device) == (2, 1)
 
 
+def test_lets_go_of_the_speaker_after_each_sound(sd):
+    stops = []
+    sd.stop = lambda: stops.append(1)
+    audio = DeviceAudio(Config())
+    audio.chime("sent")
+    assert audio.playing() and not stops
+    sd.stream.active = False
+    assert not audio.playing() and stops == [1]
+    assert not audio.playing() and stops == [1]      # nothing left to let go of
+
+
+def test_a_busy_speaker_does_not_cut_off_the_mic(sd):
+    def busy(*_, **__):
+        raise OSError("device busy")
+    sd.play, sd._terminate = busy, lambda: sd.mic.close()     # as the real library does
+    audio = DeviceAudio(Config())
+    audio.open_mic()
+    audio.chime("go")
+    assert sd.mic.open
+
+
 def test_default_speaker_changes_while_running(sd, tmp_path):
     """Such as AirPods going back in their case."""
     sf.write(str(tmp_path / "a.wav"), np.full(4800, 0.1), RATE)

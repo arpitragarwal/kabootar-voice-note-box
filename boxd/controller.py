@@ -214,8 +214,10 @@ class Controller:
         self._held_to_talk = False  # he talked while holding, then let go
 
     def _announce(self):
+        if self.audio.playing():   # asked every time, because it also lets go of the speaker
+            return
         newest = self.store.last_inbox_id()
-        if newest > self._seen_inbox and not self.audio.playing():
+        if newest > self._seen_inbox:
             self._seen_inbox = newest
             if not self.cfg.is_quiet(self.wall()) and self.store.unplayed_counts():
                 self.audio.chime("new")

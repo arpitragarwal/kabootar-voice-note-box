@@ -166,6 +166,8 @@ class DeviceAudio:
         try:
             return start(find())
         except Exception:
+            if kind == "output" and self._in:
+                raise            # looking again would cut off the mic, and he is about to talk
             # The sound library only looks when it starts. Nothing may be playing meanwhile.
             self._out = None
             self.sd.stop()
@@ -193,7 +195,11 @@ class DeviceAudio:
             print(f"speaker failed: {e}")
 
     def playing(self):
-        return bool(self._out and self._out.active)
+        """Lets go of the speaker once a sound has ended, or nothing else on the Pi could use it."""
+        if self._out and not self._out.active:
+            self._out = None
+            self.sd.stop()
+        return bool(self._out)
 
     def open_mic(self):
         self.close_mic()
