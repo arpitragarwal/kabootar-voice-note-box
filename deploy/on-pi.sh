@@ -21,7 +21,7 @@ box() {
     local app=$1
     shift
     systemd-run --quiet --pipe --wait --collect ${settings[@]+"${settings[@]}"} \
-        -p User="$account" -p SupplementaryGroups=audio -p WorkingDirectory="$app" \
+        -p User="$account" -p SupplementaryGroups="audio gpio" -p WorkingDirectory="$app" \
         -p EnvironmentFile=/etc/kabootar.env \
         $root/venv/bin/python -m boxd --data $data --wacli $root/wacli-$wacli/wacli "$@"
 }

@@ -3,7 +3,7 @@ name = "boxd"
 version = "0.1.0"
 description = "Kabootar: photo buttons that send and play voice notes"
 requires-python = ">=3.11"
-dependencies = ["numpy", "sounddevice", "soundfile"]
+dependencies = ["numpy", "sounddevice", "soundfile", "gpiod; sys_platform == 'linux'"]
 
 [project.optional-dependencies]
 dev = ["pytest"]

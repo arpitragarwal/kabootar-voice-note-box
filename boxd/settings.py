@@ -21,9 +21,10 @@ from urllib.parse import parse_qs, urlsplit
 import soundfile as sf
 
 from .audio import make_mp3
+from .buttons import PINS
 
 PAGE = Path(__file__).with_name("settings.html")
-BUTTONS = 8
+BUTTONS = len(PINS)
 STAY_IN_S = 30 * 86400
 TRIES, COOL_DOWN_S = 5, 60
 NOTES = 40         # voice notes sent to the page at a time

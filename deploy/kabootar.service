@@ -7,7 +7,7 @@ StartLimitIntervalSec=0
 [Service]
 Type=notify
 User=boxd
-SupplementaryGroups=audio
+SupplementaryGroups=audio gpio
 WorkingDirectory=/opt/kabootar/app
 StateDirectory=kabootar
 StateDirectoryMode=0700

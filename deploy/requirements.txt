@@ -1,5 +1,7 @@
-# Exactly what the tests ran with. Every one has a ready-made build for the Pi (Python 3.13).
+# Exactly what the tests ran with, except gpiod, which only works on the Pi.
+# Every one has a ready-made build for the Pi (Python 3.13).
 cffi==2.1.1
+gpiod==2.6.0
 numpy==2.5.5
 pycparser==3.12
 sounddevice==0.5.6

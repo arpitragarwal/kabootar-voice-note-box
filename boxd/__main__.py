@@ -7,8 +7,8 @@
 
 On the Pi, the other options come from /etc/kabootar.env, as KABOOTAR_MIC and so on.
 
-The real buttons are not built yet. Until then the on-screen ones are served to
-the Pi itself only; README.md says how to reach them from another computer.
+It uses the real buttons if this is a Pi. On-screen ones are also served, to the Pi
+itself only; README.md says how to reach them from another computer.
 """
 import argparse
 import os
@@ -23,6 +23,7 @@ import soundfile as sf
 from .archive import Archive
 from .audio import CHIMES, RATE, DeviceAudio, describe_device, load_mono, make_mp3, make_voice_note, pretend_audio
 from .box import Box
+from .buttons import Buttons, find_pins
 from .config import Config
 from .launch import claim, listen, run
 from .settings import Settings, new_password
@@ -89,6 +90,11 @@ def check(args):
         for kind, name in (("input", args.mic), ("output", args.speaker)):
             ok, what = describe_device(kind, name)
             line(ok, what, needed=False)
+    try:
+        find_pins()
+        line(True, "pins for the buttons")
+    except Exception as e:
+        line(False, f"pins for the buttons: {e}", needed=False)
     return good
 
 
@@ -150,10 +156,15 @@ def main():
     if not box.store.setting("password"):
         sys.exit("There is no settings password yet. Run this once with --new-password.")
     archive = Archive(box.store, args.data / "archive-batch", args.archive, args.rclone)
-    buttons = listen(lambda port: make_server(box, port), args.button_port)
+    on_screen = listen(lambda port: make_server(box, port), args.button_port)
     settings = listen(lambda port: Settings(box, archive, "0.0.0.0", port), args.settings_port)
     print(f"Box running, settings page on port {settings.server.server_address[1]}", flush=True)
-    run(box, archive, buttons, settings.server)
+    buttons = Buttons(box)
+    buttons.start()
+    try:
+        run(box, archive, on_screen, settings.server)
+    finally:
+        buttons.stop()
 
 
 if __name__ == "__main__":

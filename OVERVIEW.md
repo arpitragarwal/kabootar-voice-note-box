@@ -2,7 +2,7 @@
 
 Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
 
-This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. The physical buttons aren't built yet. [What's left](#whats-left) has the full list.
+This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. The first physical button works; its light isn't switched by the box yet. [What's left](#whats-left) has the full list.
 
 To install or run it, see the [README](README.md).
 
@@ -24,7 +24,7 @@ The box has its own WhatsApp number, which lives on a spare Android phone. The P
 
 | Between | How | What passes |
 |---|---|---|
-| Buttons and `boxd` | For now, a web page on port 8737 that only the Pi itself can open. A Mac reaches it through an SSH tunnel | Which button went down or up, and which lights are on |
+| Buttons and `boxd` | Wires to the Pi's own pins. There are also on-screen buttons, on a web page on port 8737 that only the Pi itself can open. A Mac reaches it through an SSH tunnel | Which button went down or up, and which lights are on |
 | Mic, speaker and `boxd` | USB | Sound |
 | Parent's browser and `boxd` | A web page on port 8780, on the home Wi-Fi, with a password | Every voice note, people, settings, WhatsApp linking |
 | `boxd` to wacli | Starts one wacli that stays connected, and runs a short wacli command for each send, download and blue tick | Voice notes and who they go to |
@@ -118,6 +118,8 @@ The chime in step 3 means "saved and on its way", not "delivered".
 
 These are the starting values. Parents can change the times and limits on the settings page, except what counts as a tap (under 0.7 seconds) or a quick double tap.
 
+[`buttons.py`](boxd/buttons.py) reads the real buttons and switches their lights. A press makes a button's contacts bounce for a few thousandths of a second, so it waits until they settle.
+
 ### Sound
 
 [`audio.py`](boxd/audio.py) records and plays; [`speech.py`](boxd/speech.py) tells talking from quiet.
@@ -183,13 +185,12 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 **Built, but not yet tried for real**
 - A voice note from someone who isn't on the box
-- Hearing a relative's message through the USB handset. Its beep and talking into it work
 - Lost Wi-Fi on the Pi. It worked on a Mac
 - A pulled plug with messages waiting. The Pi has come back by itself after a pulled plug, but with none waiting
 - The Google Drive archive
 
 **Not built yet**
-- The physical buttons and lights
+- The part that lets the Pi switch the buttons' lights: a transistor for each. `boxd` is ready for it
 - A separate speaker for the chimes, because one from the handset may not be heard across a room
 - An alert to a parent if WhatsApp disconnects
 - The case
