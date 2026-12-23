@@ -154,7 +154,9 @@ class WhatsApp:
                     pause = 60
                 elif self._pair_phone:
                     self._pair()
-                elif not self._call("auth", "status")["authenticated"]:
+                # Allowed to write, because a plug pulled at a bad moment leaves wacli's
+                # database needing a repair, and this is the first thing to open it.
+                elif not self._call("auth", "status", write=True)["authenticated"]:
                     self._set("unlinked", why=self.status().get("why", ""))
                     pause = 30
                 else:

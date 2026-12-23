@@ -433,6 +433,26 @@ def test_real_wacli_unlinked(real, tmp_path):
         real.send_voice("+15550100001", ogg, 1, [1] * 64)
 
 
+def test_real_wacli_recovers_from_a_pulled_plug(real, tmp_path):
+    """A plug pulled while wacli is writing leaves a half-done change, which must be undone first."""
+    session = real.wa_dir / "session.db"
+    db = sqlite3.connect(session, isolation_level=None)
+    db.executescript("PRAGMA cache_size=2; BEGIN IMMEDIATE; CREATE TABLE half_done (x);")
+    db.executemany("INSERT INTO half_done VALUES (?)", [("y" * 900,)] * 3000)
+    after = tmp_path / "after"
+    shutil.copytree(real.wa_dir, after)    # what the SD card holds at that moment
+    db.execute("ROLLBACK")
+    db.close()
+    shutil.rmtree(real.wa_dir)
+    after.rename(real.wa_dir)
+    assert (real.wa_dir / "session.db-journal").stat().st_size
+    with pytest.raises(whatsapp.WacliError, match="readonly database"):
+        real._call("auth", "status")       # reading alone can't undo it
+    real.start()
+    until(lambda: real.status()["state"] == "unlinked")
+    assert not (real.wa_dir / "session.db-journal").exists()
+
+
 def test_real_wacli_accepts_our_sync_flags(real):
     real._listen()
     events = list(real._follow("sync", "--follow", "--events", "--max-reconnect=0",
