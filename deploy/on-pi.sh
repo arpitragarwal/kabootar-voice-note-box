@@ -5,6 +5,7 @@ set -euo pipefail
 zone=$1
 password=$2
 sound=$3           # usb, or earbuds to use whatever the Pi's desktop uses
+wifi=$4            # lock, unlock or leave: see pi-wifi.sh
 code=$(cd "$(dirname "$0")/.." && pwd)
 root=/opt/kabootar
 data=/var/lib/kabootar
@@ -134,6 +135,17 @@ systemctl enable --quiet kabootar
 if ! systemctl start kabootar; then
     journalctl -u kabootar -n 30 --no-pager
     fail "the box did not start. Its last messages are above"
+fi
+
+if [ "$wifi" != leave ]; then
+    step "Changing how the Pi picks its Wi-Fi access point"
+    echo "  The Wi-Fi drops for a moment. If this window stops, the box is installed and the Pi finishes this by itself."
+    install -m 755 "$code/deploy/pi-wifi.sh" $root/pi-wifi.sh
+    log=/run/kabootar-wifi.log
+    rm -f $log
+    systemd-run --quiet --wait --collect --unit=kabootar-wifi -p StandardOutput=file:$log -p StandardError=inherit \
+        bash $root/pi-wifi.sh "$wifi" || true
+    sed 's/^/  /' $log || true
 fi
 
 step "The box is running, and will start by itself whenever the Pi has power."

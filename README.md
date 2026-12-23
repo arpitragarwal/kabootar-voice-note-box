@@ -31,7 +31,7 @@ WhatsApp goes through [wacli](https://wacli.sh) 0.29.0, exactly that version. On
 
 ## On the Raspberry Pi
 
-*Running on a real Pi 5 since 2026-12-22, and it came back by itself after its plug was pulled. Sound and lost Wi-Fi are still to try there.*
+*Running on a real Pi 5 since 2026-12-22, and it came back by itself after its plug was pulled. Lost Wi-Fi is still to try there.*
 
 1. With [Raspberry Pi Imager](https://www.raspberrypi.com/software/), write **Raspberry Pi OS Lite (64-bit)** to the SD card. In its settings, name the Pi `kabootar`, choose a user name, add your Wi-Fi, and turn on SSH.
 2. Put the card in the Pi, plug it in, and wait a few minutes.
@@ -51,6 +51,12 @@ Options such as the archive, and which mic and speaker to use, are in `/etc/kabo
 Until the USB mic and speaker are in, the box can borrow the sound of the Pi's desktop, such as Bluetooth earbuds. Sign in to the desktop, connect them there, and install with `--earbuds`. It plays a chime and tests the mic on the way. Meanwhile the box runs under your own account, and has sound only while you are signed in to the desktop. A plain install switches back.
 
     deploy/install.sh NAME@kabootar.local --earbuds
+
+If the Pi keeps dropping off a Wi-Fi that has several access points, keep it on the one it is using now. The install puts things back if the Pi can't reconnect. `--unlock-wifi` lets it choose again.
+
+    deploy/install.sh NAME@kabootar.local --lock-wifi
+
+If that access point is ever replaced, the Pi stays offline until you run this on the Pi itself: `sudo bash /opt/kabootar/pi-wifi.sh unlock`
 
 To see what the box is doing:
 

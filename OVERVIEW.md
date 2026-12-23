@@ -2,7 +2,7 @@
 
 Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
 
-This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. The physical buttons aren't built yet, and it uses Bluetooth earbuds until its USB mic and speaker arrive. [What's left](#whats-left) has the full list.
+This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. The physical buttons aren't built yet. [What's left](#whats-left) has the full list.
 
 To install or run it, see the [README](README.md).
 
@@ -64,7 +64,7 @@ Everything has a fixed place on the Pi:
 One command on the Mac, `deploy/install.sh`, does both:
 
 1. It copies the code to the Pi over SSH. Only the `boxd` and `deploy` folders go, never recordings or keys from the Mac.
-2. On the Pi, it installs what's needed. wacli is downloaded once and must match a known checksum. It also turns off Wi-Fi power saving, which can keep phones from reaching the settings page.
+2. On the Pi, it installs what's needed. wacli is downloaded once and must match a known checksum. It also turns off Wi-Fi power saving, which can keep phones from reaching the settings page. With `--lock-wifi`, it also keeps the Pi on one Wi-Fi access point.
 3. It tests the new version next to the running one. If a part fails, it stops there and the old version keeps running.
 4. It swaps in the new version and starts it. The first time, it also shows the settings password.
 
@@ -183,13 +183,14 @@ In the last case, a relative whose phone was off the whole time could get the me
 
 **Built, but not yet tried for real**
 - A voice note from someone who isn't on the box
-- The USB mic and speaker
+- Hearing a relative's message through the USB handset. Its beep and talking into it work
 - Lost Wi-Fi on the Pi. It worked on a Mac
 - A pulled plug with messages waiting. The Pi has come back by itself after a pulled plug, but with none waiting
 - The Google Drive archive
 
 **Not built yet**
 - The physical buttons and lights
+- A separate speaker for the chimes, because one from the handset may not be heard across a room
 - An alert to a parent if WhatsApp disconnects
 - The case
 
