@@ -190,7 +190,6 @@ In the last case, a relative whose phone was off the whole time could get the me
 - The Google Drive archive
 
 **Not built yet**
-- The part that lets the Pi switch the buttons' lights: a transistor for each. `boxd` is ready for it
 - A separate speaker for the chimes, because one from the handset may not be heard across a room
 - An alert to a parent if WhatsApp disconnects
 - The case

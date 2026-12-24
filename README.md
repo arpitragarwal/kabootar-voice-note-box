@@ -52,13 +52,19 @@ Shut the Pi down (`ssh -t NAME@kabootar.local sudo poweroff`) and unplug it firs
 
 | Button | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|---|
-| Press | 11 | 13 | 15 | 29 | 31 | 33 | 35 | 37 |
-| Light | 12 | 16 | 18 | 22 | 32 | 36 | 38 | 40 |
+| Press, header pin | 11 | 13 | 15 | 29 | 31 | 33 | 35 | 37 |
+| Light, header pin | 12 | 16 | 18 | 22 | 32 | 36 | 38 | 40 |
+| Press, GPIO number | 17 | 27 | 22 | 5 | 6 | 13 | 19 | 26 |
+| Light, GPIO number | 18 | 23 | 24 | 25 | 12 | 16 | 20 | 21 |
 
 - **Press:** one tab of the button's switch to its press pin, the other to ground (pin 9). Either way round.
-- **Light:** it needs 5V, which would damage a light pin, so each one goes through an NPN transistor (PN2222). Light pin to a 1K resistor to the base; emitter to ground; collector to the light's "−" tab; the light's other tab to 5V (pin 2). *Not tried yet.*
+- **Light:** one tab to its light pin, the other to ground. It only works one way round, so swap the two if it stays dark. The 5V lights in our buttons (EG STARTS, 30 mm) also work on the 3.3V a light pin gives. Never connect 5V (pins 2 and 4) to any of these pins: it would damage the Pi.
 
-Not all the buttons have to be wired. [`boxd/buttons.py`](boxd/buttons.py) has the same pins by GPIO number.
+On our buttons, the press tabs come out of the gray block, and the light tabs stand in the colored plastic beside it. Swapping the pairs makes a press do nothing, and can overload the light pin.
+
+No soldering is needed: a 40-pin ribbon cable joins the Pi to a screw-terminal board (Freenove FNK0080), and push-on connectors (2.8 mm) go on the buttons. The board is labelled with GPIO numbers, and has a small light for each pin. A press pin's light goes off while its button is held. Match the ribbon cable's edge stripe to pin 1 at both ends, because a cable the wrong way round can destroy the Pi.
+
+Not all the buttons have to be wired. The pins are set in [`boxd/buttons.py`](boxd/buttons.py).
 
 Options such as the archive, and which mic and speaker to use, are in `/etc/kabootar.env` on the Pi. To try a Pi with no mic or speaker, set `KABOOTAR_SILENT=yes` there.
 

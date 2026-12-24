@@ -1,7 +1,7 @@
 """The real buttons and their lights, on the Raspberry Pi's own pins.
 
-Pressing a button joins its press pin to ground. The lights run on 5V, which
-would damage a pin, so each light pin only switches a transistor.
+Pressing a button joins its press pin to ground. Each light pin powers its
+button's light directly, with 3.3V.
 """
 import threading
 import time
