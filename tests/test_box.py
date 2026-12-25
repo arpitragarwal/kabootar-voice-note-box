@@ -620,3 +620,36 @@ def test_voice_note_format(tmp_path):
     info = sf.info(str(tmp_path / "a.ogg"))
     assert (info.format, info.subtype, info.channels) == ("OGG", "OPUS", 1)
     assert secs == 2 and len(bars) == 64 and max(bars) == 100 and min(bars) >= 0
+
+
+@pytest.mark.parametrize("room", [0.0, 0.004])
+def test_silence_at_the_end_is_not_sent(tmp_path, room):
+    src, ogg = tmp_path / "a.flac", tmp_path / "a.ogg"
+    sound = np.concatenate([hush(1), voice(2), hush(3), voice(2), hush(5)])         # the pause stays
+    sf.write(str(src), sound + hush(13, room), RATE)
+    secs, _ = make_voice_note(src, ogg)
+    assert sf.info(str(ogg)).duration == pytest.approx(8.9, abs=0.15) and secs == 9
+    assert sf.info(str(src)).duration == 13        # the original is kept whole
+
+
+@pytest.mark.parametrize("quiet", [0, 5])
+@pytest.mark.parametrize("loud, soft", [(0.2, 0.01), (0.05, 0.004), (0.01, 0.004)])     # the last: a quiet mic
+def test_soft_talking_at_the_end_is_sent(tmp_path, loud, soft, quiet):
+    said = np.concatenate([voice(3, loud), voice(3, soft)])
+    sound = np.concatenate([said, hush(quiet)])
+    sf.write(str(tmp_path / "a.flac"), sound + hush(len(sound) / RATE, 0.0005), RATE)
+    make_voice_note(tmp_path / "a.flac", tmp_path / "a.ogg")
+    assert 5.85 < sf.info(str(tmp_path / "a.ogg")).duration < 7.2
+
+
+@pytest.mark.parametrize("end", [0, 0.5])
+def test_a_short_silence_at_the_end_is_left_alone(tmp_path, end):
+    sf.write(str(tmp_path / "a.flac"), np.concatenate([voice(2.2), hush(end)]), RATE)
+    make_voice_note(tmp_path / "a.flac", tmp_path / "a.ogg")
+    assert sf.info(str(tmp_path / "a.ogg")).duration == pytest.approx(2.2 + end, abs=0.03)
+
+
+def test_a_recording_with_no_clear_talking_is_not_trimmed(tmp_path):
+    sf.write(str(tmp_path / "a.flac"), hush(4, 0.004), RATE)
+    make_voice_note(tmp_path / "a.flac", tmp_path / "a.ogg")
+    assert sf.info(str(tmp_path / "a.ogg")).duration == pytest.approx(4, abs=0.03)

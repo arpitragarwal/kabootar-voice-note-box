@@ -13,6 +13,7 @@ from .speech import RecStatus, SpeechDetector
 
 RATE = 48000
 MIC_WAIT_S = 3.0      # longest wait for the first sound from a mic
+TAIL_S = 1.0          # quiet kept after the last word, which may have trailed off softly
 
 
 def _tones(*notes, gain=0.25):
@@ -71,9 +72,36 @@ def waveform(data, bars=64):
     return [int(round(100 * p / top)) if top > 0 else 0 for p in peaks]
 
 
+def trim_end(data, rate):
+    """Without the wait that told the box he had finished.
+
+    Compares the end with the quietest moment of the same recording, at the pitches
+    of a voice, so soft talking and quiet mics count too. If talking does not stand
+    out clearly from the room, nothing is cut: silence is better than a lost word.
+    """
+    n = rate // 50                                            # 20 ms
+    count = len(data) // n
+    if count < 50:
+        return data
+    power = np.abs(np.fft.rfft(data[:count * n].reshape(count, n) * np.hanning(n), axis=1)) ** 2
+    pitch = np.fft.rfftfreq(n, 1 / rate)
+    level = np.sqrt(power[:, (pitch >= 300) & (pitch <= 4000)].sum(axis=1)) / n
+
+    level = np.convolve(level, np.ones(5) / 5, "valid")       # over 0.1 s, as short as the gaps between words
+    room = max(float(level.min()), 1e-5)
+    if np.percentile(level, 95) < 12 * room:
+        return data
+    last = np.flatnonzero(level > 4 * room)[-1] + 5
+    return data[:last * n + int(TAIL_S * rate)]
+
+
 def make_voice_note(src: Path, dst: Path):
-    """Full-quality recording -> OGG/Opus. Returns (whole seconds, waveform)."""
+    """Full-quality recording -> OGG/Opus, without the silence at its end.
+
+    Returns (whole seconds, waveform). The recording itself is left as it is.
+    """
     data, rate = load_mono(src)
+    data = trim_end(data, rate)
     with sf.SoundFile(str(dst), "w", rate, 1, format="OGG", subtype="OPUS") as f:
         for i in range(0, len(data), rate):  # one second at a time
             f.write(data[i:i + rate])

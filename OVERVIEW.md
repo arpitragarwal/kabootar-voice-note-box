@@ -79,7 +79,7 @@ One command on the Mac, `deploy/install.sh`, does both:
 1. He holds Grandma's unlit button. The light pulses at once. As soon as the mic is ready, the box beeps and recording starts.
 2. It never stops while he holds the button, up to 60 seconds. After he lets go, it stops once he's been quiet for 2 seconds. If he only tapped the button, it stops after 5 seconds of quiet. If he never spoke, it's thrown away.
 3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays. From here on, a power cut can't lose it.
-4. Within about a second, `boxd` converts it to WhatsApp's voice-note format and hands it to wacli.
+4. Within about a second, `boxd` trims the silence at the end, converts it to WhatsApp's voice-note format and hands it to wacli. The saved recording isn't trimmed.
 5. WhatsApp confirms it, and the message is marked as sent.
 6. If the archive is on, the full-quality recording is later copied to Google Drive.
 
@@ -125,6 +125,7 @@ These are the starting values. Parents can change the times and limits on the se
 [`audio.py`](boxd/audio.py) records and plays; [`speech.py`](boxd/speech.py) tells talking from quiet.
 
 - **Hearing him talk:** it compares loudness with the room's background level over the last 3 seconds. A knock is too short to count as speech.
+- **Trimming the end:** the quiet after his last word isn't sent. It finds his last sound by comparing the end with the quietest moment of the same recording, and keeps a second after it. If talking doesn't stand out clearly from the room, nothing is cut.
 - **Finding the devices:** on the Pi it looks for a USB mic and speaker, and looks again if one is unplugged and put back.
 - **If the speaker is missing:** the message stays waiting with its light on.
 - **Volume:** quiet messages are turned up, by at most four times, before the volume setting applies.
