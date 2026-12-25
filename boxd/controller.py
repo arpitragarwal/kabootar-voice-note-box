@@ -14,6 +14,7 @@ from enum import Enum
 
 
 HOLD_S = 0.7           # down for less than this is a tap
+COO_GAP_S = 30         # replies often come together, and one coo is enough for them all
 
 
 class SpeakerFailed(Exception):
@@ -45,6 +46,7 @@ class Controller:
         self._ends_at = None      # when the message ends, once he has let go
         self._rec_began = 0.0
         self._seen_inbox = store.last_inbox_id()
+        self._next_coo = mono()   # until then, a new message only lights its button
 
     # events. `at` is when it happened, which can be a while ago if the mic was slow to open.
     def press(self, slot, at=None):
@@ -219,8 +221,10 @@ class Controller:
         newest = self.store.last_inbox_id()
         if newest > self._seen_inbox:
             self._seen_inbox = newest
-            if not self.cfg.is_quiet(self.wall()) and self.store.unplayed_counts():
+            if (self.mono() >= self._next_coo and not self.cfg.is_quiet(self.wall())
+                    and self.store.unplayed_counts()):
                 self.audio.chime("new")
+                self._next_coo = self.mono() + COO_GAP_S
 
     def lights(self) -> dict[int, str]:
         """slot -> 'on' or 'pulse'; anything missing is off."""

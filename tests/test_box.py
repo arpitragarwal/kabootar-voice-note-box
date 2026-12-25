@@ -6,7 +6,7 @@ import soundfile as sf
 
 from boxd.audio import RATE, SilentAudio, make_voice_note
 from boxd.config import Config
-from boxd.controller import HOLD_S, Controller, SpeakerFailed, State
+from boxd.controller import COO_GAP_S, HOLD_S, Controller, SpeakerFailed, State
 from boxd.mailman import Mailman
 from boxd.store import Store
 from boxd.transport import Incoming, NotSent, Offline, Rejected, Unsure
@@ -431,8 +431,31 @@ def test_no_chime_during_a_recording(rig):
     rig.run(2)
     assert "new" not in rig.audio.log
     rig.c.release(0)
-    rig.run(3)
+    rig.run(2)
+    assert rig.audio.log == ["go", "sent"]     # not until the pigeon has flown off
+    rig.run(2)
     assert rig.audio.log == ["go", "sent", "new"]
+
+
+def test_messages_that_come_together_coo_once(rig):
+    rig.arrives(rig.gran)
+    rig.run(5)
+    rig.arrives(rig.nani)
+    rig.run(COO_GAP_S - 6)
+    assert rig.audio.log == ["new"] and rig.c.lights() == {0: "on", 1: "on"}
+    rig.run(10)
+    assert rig.audio.log == ["new"]            # nor late, with nothing new to tell him
+    rig.arrives(rig.nani)
+    rig.run(1)
+    assert rig.audio.log == ["new", "new"]
+
+
+def test_a_tap_does_not_wait_for_the_pigeon(rig):
+    a = rig.arrives(rig.gran)
+    rig.run(0.5)
+    assert rig.audio.log == ["new"] and rig.audio.playing()
+    rig.tap(0)
+    assert rig.audio.log == ["new", a] and rig.c.state is State.PLAYING
 
 
 # limits

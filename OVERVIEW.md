@@ -78,19 +78,19 @@ One command on the Mac, `deploy/install.sh`, does both:
 
 1. He holds Grandma's button, lit or not. After 0.7 seconds, the light pulses. As soon as the mic is ready, the box beeps and recording starts.
 2. It never stops while he holds the button, up to 60 seconds. Letting go ends it a second later, however noisy the room is. If his hand only slipped, pressing again within that second carries on with the same recording. If he lets go before he has talked, it ends at once and nothing is sent.
-3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays. From here on, a power cut can't lose it.
+3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays, and a pigeon flies off. From here on, a power cut can't lose it.
 4. Within about a second, `boxd` trims the silence at the end, converts it to WhatsApp's voice-note format and hands it to wacli. The saved recording isn't trimmed.
 5. WhatsApp confirms it, and the message is marked as sent.
 6. If the archive is on, the full-quality recording is later copied to Google Drive.
 
-The chime in step 3 means "saved and on its way", not "delivered".
+The pigeon in step 3 means "saved and on its way", not "delivered".
 
 ### From Grandma to him
 
 1. Grandma sends an ordinary voice note. wacli receives it and lists it in its database.
 2. `boxd` checks that list every second and looks up the sender. If they aren't on the box, nothing is downloaded; they show up on the settings page instead.
 3. For someone on the box, `boxd` downloads the sound, saves it, and adds it to the **inbox**.
-4. Grandma's button lights up and a chime plays. During quiet hours, there's no light or sound until morning.
+4. Grandma's button lights up and a pigeon coos. If he is talking or listening, the coo waits until he's done. After a coo, more messages within 30 seconds only light their buttons. During quiet hours, there's no light or sound until morning.
 5. He taps the lit button. All her new messages play, oldest first, with a short pause and a soft ding between them. Then the light goes out.
 6. `boxd` tells WhatsApp he has listened, so Grandma should see blue ticks.
 
@@ -131,6 +131,7 @@ These are the starting values. Parents can change the times and limits on the se
 - **Trimming the end:** the quiet after his last word isn't sent. It finds his last sound by comparing the end with the quietest moment of the same recording, and keeps a second after it. If talking doesn't stand out clearly from the room, nothing is cut.
 - **Finding the devices:** on the Pi it looks for a USB mic and speaker, and looks again if one is unplugged and put back.
 - **If the speaker is missing:** the message stays waiting with its light on.
+- **Pigeons:** the coo and the flapping are recordings, kept in [`boxd/sounds`](boxd/sounds). The other sounds are simple tones made in code.
 - **Volume:** quiet messages are turned up, by at most four times, before the volume setting applies.
 
 ### Storage
@@ -194,7 +195,7 @@ In the last case, a relative whose phone was off the whole time could get the me
 - The Google Drive archive
 
 **Not built yet**
-- A separate speaker for the chimes, because one from the handset may not be heard across a room
+- A separate speaker for the chimes and pigeons, because one from the handset may not be heard across a room
 - An alert to a parent if WhatsApp disconnects
 - The case
 

@@ -68,7 +68,7 @@ Not all the buttons have to be wired. The pins are set in [`boxd/buttons.py`](bo
 
 Options such as the archive, and which mic and speaker to use, are in `/etc/kabootar.env` on the Pi. To try a Pi with no mic or speaker, set `KABOOTAR_SILENT=yes` there.
 
-Until the USB mic and speaker are in, the box can borrow the sound of the Pi's desktop, such as Bluetooth earbuds. Sign in to the desktop, connect them there, and install with `--earbuds`. It plays a chime and tests the mic on the way. Meanwhile the box runs under your own account, and has sound only while you are signed in to the desktop. A plain install switches back.
+Until the USB mic and speaker are in, the box can borrow the sound of the Pi's desktop, such as Bluetooth earbuds. Sign in to the desktop, connect them there, and install with `--earbuds`. It plays a pigeon's coo and tests the mic on the way. Meanwhile the box runs under your own account, and has sound only while you are signed in to the desktop. A plain install switches back.
 
     deploy/install.sh NAME@kabootar.local --earbuds
 

@@ -102,7 +102,7 @@ box $root/app.new --check || fail "a part marked FAILED above does not work. The
 
 if [ "$sound" = earbuds ]; then
     step "Trying the earbuds"
-    box $root/app.new --sound-test || echo "  Carrying on anyway: the box can still play messages if you heard the chime."
+    box $root/app.new --sound-test || echo "  Carrying on anyway: the box can still play messages if you heard the pigeon."
 fi
 
 step "Starting the box"

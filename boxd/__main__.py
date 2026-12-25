@@ -2,7 +2,7 @@
 
     python -m boxd --data DIR                   run the box
     python -m boxd --data DIR --check           test the parts, and show the mic and speaker it would use
-    python -m boxd --data DIR --sound-test      play a chime, then record 5 seconds and play them back
+    python -m boxd --data DIR --sound-test      play a pigeon, then record 5 seconds and play them back
     python -m boxd --data DIR --new-password    replace the settings page password and show it
 
 On the Pi, the other options come from /etc/kabootar.env, as KABOOTAR_MIC and so on.
@@ -105,7 +105,7 @@ def sound_test(audio, mono=time.monotonic, sleep=time.sleep):
         while busy() and mono() < end:
             sleep(0.05)
 
-    print("  Listen for a chime. When it ends, talk for 5 seconds.", flush=True)
+    print("  Listen for a pigeon cooing. When it ends, talk for 5 seconds.", flush=True)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp, "test.flac")
         try:

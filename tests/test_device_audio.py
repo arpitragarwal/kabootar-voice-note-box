@@ -1,12 +1,14 @@
 """The real-device code, against a stand-in for the sound library."""
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 import soundfile as sf
 
-from boxd.audio import RATE, DeviceAudio, find_device, resample
+from boxd import audio as audio_module
+from boxd.audio import CHIMES, RATE, DeviceAudio, find_device, resample
 from boxd.config import Config
 from boxd.controller import SpeakerFailed
 
@@ -114,6 +116,15 @@ def test_missing_speaker_does_not_break_chimes(sd):
     audio = DeviceAudio(Config())
     audio.chime("sent")
     assert not audio.playing()
+
+
+def test_the_pigeon_sounds():
+    for path in Path(audio_module.__file__).with_name("sounds").glob("*.flac"):
+        assert (sf.info(path).samplerate, sf.info(path).channels) == (RATE, 1)
+    for name, secs in (("new", 1.5), ("sent", 1.95)):
+        sound = CHIMES[name]
+        assert len(sound) / RATE == pytest.approx(secs, abs=0.1) and 0.2 < np.abs(sound).max() < 0.9
+        assert max(abs(sound[0]), abs(sound[-1])) < 0.01         # or it would click
 
 
 def device(name, ins=0, outs=0):

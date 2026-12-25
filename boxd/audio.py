@@ -25,16 +25,6 @@ def _tones(*notes, gain=0.25):
     return np.concatenate(out).astype(np.float32)
 
 
-CHIMES = {
-    "go": _tones((880, 0.15)),
-    "sent": _tones((523, 0.1), (659, 0.1), (784, 0.2)),
-    "new": _tones((784, 0.15), (988, 0.15), (784, 0.15), (988, 0.3)),
-    "no": _tones((220, 0.25)),
-    # Between two messages: a pause, one soft ding, a pause.
-    "next": np.concatenate([_tones((0, 0.4)), _tones((660, 0.25), gain=0.15), _tones((0, 0.4))]),
-}
-
-
 def flush_to_disk(path):
     """Without this, pulling the plug can leave an empty file behind."""
     fd = os.open(path, os.O_RDONLY)
@@ -49,6 +39,21 @@ def load_mono(path):
     if not len(data):
         raise ValueError("empty audio file")
     return data.mean(axis=1), rate
+
+
+def _pigeon(name):
+    return load_mono(Path(__file__).with_name("sounds") / f"{name}.flac")[0]
+
+
+CHIMES = {
+    "go": _tones((880, 0.15)),
+    # A chime, and then a pigeon flies off with his message.
+    "sent": np.concatenate([_tones((523, 0.1), (659, 0.1), (784, 0.2)), _pigeon("flap")]),
+    "new": _pigeon("coo"),
+    "no": _tones((220, 0.25)),
+    # Between two messages: a pause, one soft ding, a pause.
+    "next": np.concatenate([_tones((0, 0.4)), _tones((660, 0.25), gain=0.15), _tones((0, 0.4))]),
+}
 
 
 def resample(data, rate):

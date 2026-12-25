@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
 packages = ["boxd"]
-package-data = { boxd = ["sim.html", "settings.html"] }
+package-data = { boxd = ["sim.html", "settings.html", "sounds/*.flac"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
