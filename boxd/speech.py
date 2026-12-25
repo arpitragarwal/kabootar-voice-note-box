@@ -9,7 +9,6 @@ import numpy as np
 class RecStatus:
     elapsed: float = 0.0
     heard_speech: bool = False
-    silence: float = 0.0     # seconds since he last spoke
 
 
 class SpeechDetector:
@@ -37,6 +36,4 @@ class SpeechDetector:
             s = self.status
             s.elapsed += self.FRAME_S
             if sum(self.recent) >= 5:     # a click or knock is shorter than this
-                s.heard_speech, s.silence = True, 0.0
-            else:
-                s.silence += self.FRAME_S
+                s.heard_speech = True

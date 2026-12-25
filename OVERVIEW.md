@@ -1,6 +1,6 @@
 # How Kabootar works
 
-Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he presses it to listen. Relatives just use WhatsApp.
+Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he taps it to listen. Relatives just use WhatsApp.
 
 This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. The first physical button works; its light isn't switched by the box yet. [What's left](#whats-left) has the full list.
 
@@ -76,8 +76,8 @@ One command on the Mac, `deploy/install.sh`, does both:
 
 ### From him to Grandma
 
-1. He holds Grandma's unlit button. The light pulses at once. As soon as the mic is ready, the box beeps and recording starts.
-2. It never stops while he holds the button, up to 60 seconds. Letting go ends it a second later, however noisy the room is. If his hand only slipped, pressing again within that second carries on with the same recording. If he tapped the button instead of holding it, pressing again ends it, and so do 5 seconds of quiet in case he forgets. If he never spoke, it's thrown away.
+1. He holds Grandma's button, lit or not. After 0.7 seconds, the light pulses. As soon as the mic is ready, the box beeps and recording starts.
+2. It never stops while he holds the button, up to 60 seconds. Letting go ends it a second later, however noisy the room is. If his hand only slipped, pressing again within that second carries on with the same recording. If he lets go before he has talked, it ends at once and nothing is sent.
 3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays. From here on, a power cut can't lose it.
 4. Within about a second, `boxd` trims the silence at the end, converts it to WhatsApp's voice-note format and hands it to wacli. The saved recording isn't trimmed.
 5. WhatsApp confirms it, and the message is marked as sent.
@@ -91,7 +91,7 @@ The chime in step 3 means "saved and on its way", not "delivered".
 2. `boxd` checks that list every second and looks up the sender. If they aren't on the box, nothing is downloaded; they show up on the settings page instead.
 3. For someone on the box, `boxd` downloads the sound, saves it, and adds it to the **inbox**.
 4. Grandma's button lights up and a chime plays. During quiet hours, there's no light or sound until morning.
-5. He presses the lit button. All her new messages play, oldest first, with a short pause and a soft ding between them. Then the light goes out.
+5. He taps the lit button. All her new messages play, oldest first, with a short pause and a soft ding between them. Then the light goes out.
 6. `boxd` tells WhatsApp he has listened, so Grandma should see blue ticks.
 
 ## Inside boxd
@@ -104,21 +104,22 @@ The chime in step 3 means "saved and on its way", not "delivered".
 
 [`controller.py`](boxd/controller.py) holds the rules for what a press does. It knows nothing about hardware, so every rule can be tested quickly.
 
-| When | He presses | What happens |
-|---|---|---|
-| Light on | That button | Plays their new messages with a ding between them, then the light goes out |
-| Light off | Holds that button and talks | Beeps, records for as long as he holds, and sends a second after he lets go |
-| Light off | Taps that button, then talks | Beeps and records until he presses again, or until 5 seconds of quiet |
-| Light off | Taps that button twice, quickly | Replays that person's last message |
-| Recording, within a second of letting go | The same button | Carries on with the same recording, so a slip doesn't cut him off |
-| Recording after a tap | The same button | Sends it. If he hasn't spoken yet, it keeps listening |
-| Just sent by a press | The same button, still mashing | Nothing, until he's left it alone for 0.6 seconds |
-| Recording | Another button | Nothing |
-| Playing | Any button | Nothing, so mashing can't skip a message |
-| Quiet hours | Any button | Nothing |
-| 30 recordings already in the past hour | An unlit button | A low "no" tone |
+A tap listens and a hold talks, whether or not the button is lit. Mashing is quick taps, and a tap never records.
 
-These are the starting values. Parents can change the times and limits on the settings page, except what counts as a tap (under 0.7 seconds) or a quick double tap.
+| When | He | What happens |
+|---|---|---|
+| Light on | Taps that button | Plays their new messages with a ding between them, then the light goes out |
+| Light off | Taps that button | Replays that person's last message, or a low "no" tone if there isn't one |
+| Light on or off | Holds that button and talks | Beeps, records for as long as he holds, and sends a second after he lets go |
+| Recording | Lets go before he has talked | A low "no" tone, and nothing is sent |
+| Recording, within a second of letting go | Presses the same button | Carries on with the same recording, so a slip doesn't cut him off |
+| Recording | Presses another button | Nothing |
+| Playing | Taps any button | Nothing, so mashing can't skip a message |
+| Playing | Holds any button | Stops the message and records. A new message stays new, with its light on |
+| Quiet hours | Presses any button | Nothing |
+| 30 recordings already in the past hour | Holds any button | A low "no" tone |
+
+These are the starting values. Parents can change the times and limits on the settings page, except what counts as a hold (0.7 seconds).
 
 [`buttons.py`](boxd/buttons.py) reads the real buttons and switches their lights. A press makes a button's contacts bounce for a few thousandths of a second, so it waits until they settle.
 

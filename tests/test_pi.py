@@ -89,8 +89,9 @@ def test_runs_under_systemd_and_sends(boxd, tmp_path, monkeypatch):
     assert ask(page, "GET", "/")[0] == 200 and ask(page, "GET", "/api/state")[0] == 401
 
     assert ask(buttons, "POST", "/press", {"slot": 0})[0] == 200
+    time.sleep(2.5)                      # he "talks" as soon as it records
     assert ask(buttons, "POST", "/release", {"slot": 0})[0] == 200
-    end = time.monotonic() + 25          # he "talks" for 3 seconds, then 3 of quiet
+    end = time.monotonic() + 25
     while not [r for r in store.outbox() if r["status"] == "sent"]:
         assert time.monotonic() < end and box.poll() is None, store.outbox()
         time.sleep(0.1)

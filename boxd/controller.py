@@ -1,9 +1,11 @@
 """What each button press does. No hardware, network or threads in here.
 
+A tap listens and a hold talks, whether or not the button is lit.
+
 `press`, `release` and `tick` must all be called from one thread.
 
-`audio` provides: play(path), chime(name), playing(), open_mic(), mic_ready(),
-close_mic(), start_recording(path), recording() -> RecStatus,
+`audio` provides: play(path), chime(name), playing(), stop_playing(), open_mic(),
+mic_ready(), close_mic(), start_recording(path), recording() -> RecStatus,
 stop_recording(keep) -> bool. `play` raises SpeakerFailed if the message is
 fine but could not be heard. Opening a Bluetooth mic can take seconds.
 """
@@ -12,7 +14,6 @@ from enum import Enum
 
 
 HOLD_S = 0.7           # down for less than this is a tap
-DOUBLE_TAP_S = 0.6     # longest gap between two quick taps, and between presses when he mashes
 
 
 class SpeakerFailed(Exception):
@@ -39,64 +40,39 @@ class Controller:
         self._queue_mode = False  # playing new messages, as opposed to a replay
         self._current = None      # inbox row being played; none during the ding between two
         self._path = None
-        self._forget_presses()
-        self._ended = None        # (slot, when) a press ended a message, until he leaves that button alone
+        self._pressed = None      # (person, when) of a press that isn't yet a tap or a hold
+        self.held = False         # he is holding the button of the person he is talking to
+        self._ends_at = None      # when the message ends, once he has let go
         self._rec_began = 0.0
         self._seen_inbox = store.last_inbox_id()
 
     # events. `at` is when it happened, which can be a while ago if the mic was slow to open.
     def press(self, slot, at=None):
         at = self.mono() if at is None else at
-        if self.state in TALKING and self.person["slot"] == slot:
-            self._mashed = self._up_at is not None and at - self._up_at <= DOUBLE_TAP_S
-            # Only the second press can make a double tap, so that mashing
-            # later on never throws away what he has said.
-            self._second = self._mashed and self._tapped_at is not None
-            self._down_at, self._tapped_at, self._first = at, None, False
-            self._ends_at = None   # his hand slipped, so the same message goes on
-            return
-        if self.state is not State.IDLE:
-            return                 # mashing can't skip or interrupt
-        if self._ended and self._ended[0] == slot and at - self._ended[1] <= DOUBLE_TAP_S:
-            self._ended = slot, at
-            return                 # still mashing, so this is not a new message
-        self._ended = None
-        person = self.store.person_at(slot)
-        if person is None or self.cfg.is_quiet(self.wall()):
-            return
-        self.person = person
-        if self.store.next_unplayed(person["id"]):
-            self._queue_mode = True
-            self._play_next()
-        elif self.store.sends_since(self.wall() - 3600) >= self.cfg.max_sends_per_hour:
-            self.log("hourly limit reached")
-            self.audio.chime("no")
-            self._idle()
-        else:
-            self._down_at, self._mic_open = at, False
-            self.state = State.OPENING
+        if self.state in TALKING:
+            if self.person["slot"] == slot:
+                self.held, self._ends_at = True, None   # his hand slipped, so the same message goes on
+        elif self._pressed is None and not self.cfg.is_quiet(self.wall()):
+            person = self.store.person_at(slot)
+            if person:
+                self._pressed = person, at
 
     def release(self, slot, at=None):
         at = self.mono() if at is None else at
-        if self._ended and self._ended[0] == slot:
-            self._ended = slot, at
-        if self._down_at is None or self.person["slot"] != slot:
-            return
-        tap = at - self._down_at < HOLD_S
-        self._down_at, self._up_at = None, at
-        if tap and self._second:
-            self._replay()
-            return
-        self._tapped_at = at if tap and self._first else None
-        if self.state is not State.RECORDING or not self.audio.recording().heard_speech:
-            return                 # nothing to send yet, so keep listening
-        if self._held_to_talk or not tap:
-            self._held_to_talk, self._ends_at = True, at + self.cfg.release_wait_s
-        elif not self._first and not self._mashed:
-            self._finish_recording()
-            self._ended = slot, at
+        if self._pressed and self._pressed[0]["slot"] == slot:
+            (person, began), self._pressed = self._pressed, None
+            if at - began < HOLD_S and self.state is State.IDLE:    # mashing can't skip or interrupt
+                self._listen(person)
+        elif self.held and self.person["slot"] == slot:
+            self.held = False
+            if self.state is State.RECORDING and self.audio.recording().heard_speech:
+                self._ends_at = at + self.cfg.release_wait_s
+            else:
+                self._give_up()    # at once, or noise made while mashing could still be sent
 
     def tick(self):
+        if self._pressed and self.mono() - self._pressed[1] >= HOLD_S:
+            self._talk()
         if self.state is State.OPENING:
             self._open_mic()
         elif self.state is State.STARTING and not self.audio.playing():
@@ -109,15 +85,24 @@ class Controller:
             self._announce()
 
     @property
-    def held(self):
-        return self._down_at is not None
-
-    @property
     def ending(self):
         """He let go, and the message ends in a moment unless he presses again."""
         return self._ends_at is not None
 
     # recording
+    def _talk(self):
+        (person, _), self._pressed = self._pressed, None
+        if self.store.sends_since(self.wall() - 3600) >= self.cfg.max_sends_per_hour:
+            self.log("hourly limit reached")
+            if self.state is State.IDLE:
+                self.audio.chime("no")
+            return
+        if self.state is State.PLAYING:
+            self.audio.stop_playing()    # a new message cut off here stays new, with its light on
+            self._idle()
+        self.person, self.held, self._mic_open = person, True, False
+        self.state = State.OPENING
+
     def _open_mic(self):
         """The beep means "talk now", so it waits until the mic can hear him."""
         if not self._mic_open:
@@ -132,6 +117,13 @@ class Controller:
 
     def _mic_failed(self, e):
         self.log(f"microphone failed: {e}")
+        self._give_up()
+
+    def _give_up(self):
+        """Ends without a message, however far it got."""
+        if self.state is State.RECORDING:
+            self._finish_recording()
+            return
         self.audio.close_mic()
         self.audio.chime("no")
         self._idle()
@@ -153,14 +145,7 @@ class Controller:
         if (rec.elapsed >= cfg.max_record_s
                 or self.mono() - self._rec_began >= cfg.max_record_s + 2):
             self._finish_recording()
-        elif self.held:
-            pass                   # never cut him off while he holds the button
-        elif self.ending:
-            if self.mono() >= self._ends_at:     # whatever the room sounds like
-                self._finish_recording()
-        elif rec.heard_speech and rec.silence >= cfg.tap_silence_s:
-            self._finish_recording()             # he tapped, and forgot to press again
-        elif not rec.heard_speech and rec.elapsed >= cfg.no_speech_s:
+        elif self.ending and self.mono() >= self._ends_at:     # whatever the room sounds like
             self._finish_recording()
 
     def _finish_recording(self):
@@ -178,16 +163,17 @@ class Controller:
         self._idle()
 
     # playing
-    def _replay(self):
-        last = self.store.last_played(self.person["id"])
-        if not last:
-            return                 # nothing to replay, so keep recording
-        if self.state is State.RECORDING:
-            self.audio.stop_recording(keep=False)
+    def _listen(self, person):
+        """Plays the new messages, or the last one again if there are none."""
+        self.person = person
+        if self.store.next_unplayed(person["id"]):
+            self._queue_mode = True
+            self._play_next()
+        elif last := self.store.last_played(person["id"]):
+            self._play(last)
         else:
-            self.audio.close_mic()
-        self._forget_presses()
-        self._play(last)
+            self.audio.chime("no")
+            self._idle()
 
     def _play_next(self):
         row = self.store.next_unplayed(self.person["id"])
@@ -224,18 +210,8 @@ class Controller:
     def _idle(self):
         self.state = State.IDLE
         self.person = self._current = self._path = None
-        self._queue_mode = False
-        self._forget_presses()
-
-    def _forget_presses(self):
-        self._down_at = None        # when the button went down, while it still is
-        self._up_at = None          # when it last came up
-        self._first = True          # no press since the one that began this
-        self._tapped_at = None      # when that one ended, if it was a tap
-        self._mashed = False        # this press came right after the last one
-        self._second = False        # the same, and the last one was that first tap
-        self._held_to_talk = False  # he talked while holding, then let go
-        self._ends_at = None        # when the message ends, once he has let go
+        self._queue_mode = self.held = False
+        self._ends_at = None
 
     def _announce(self):
         if self.audio.playing():   # asked every time, because it also lets go of the speaker

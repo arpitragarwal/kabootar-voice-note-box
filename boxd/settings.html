@@ -184,8 +184,6 @@ html:has(dialog[open]) { overflow: hidden; }
         <div class="group">
           <label class="line"><span class="text">Send after he lets go <span class="soft">Seconds. Pressing again in that time carries on</span></span>
             <input type="number" name="release_wait_s" min="0.5" max="5" step="0.5" inputmode="decimal" required></label>
-          <label class="line"><span class="text">Send a tapped one anyway <span class="soft">Seconds of quiet, if he doesn't press again</span></span>
-            <input type="number" name="tap_silence_s" min="1" max="15" step="0.5" inputmode="decimal" required></label>
           <label class="line"><span class="text">Longest voice note <span class="soft">Seconds</span></span>
             <input type="number" name="max_record_s" min="10" max="180" inputmode="numeric" required></label>
           <label class="line"><span class="text">Most voice notes an hour <span class="soft">After that he hears a low tone</span></span>

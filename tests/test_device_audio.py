@@ -29,7 +29,8 @@ def sd(monkeypatch):
     # Like the real library: a device plugged in later is unseen until it starts again.
     fake.plugged_in, fake.seen = [], []
     fake.query_devices = lambda: fake.seen
-    fake.stop = fake._terminate = lambda: None
+    fake.stop = lambda: setattr(fake.stream, "active", False)
+    fake._terminate = lambda: None
     fake._initialize = lambda: setattr(fake, "seen", list(fake.plugged_in))
     fake.get_stream = lambda: fake.stream
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
@@ -96,6 +97,14 @@ def test_playback_is_raised_then_scaled_by_volume(sd, tmp_path):
     assert audio.playing()
     sd.stream.active = False
     assert not audio.playing()
+
+
+def test_playback_can_be_cut_short(sd, tmp_path):
+    sf.write(str(tmp_path / "q.wav"), np.full(4800, 0.1), RATE)
+    audio = DeviceAudio(Config())
+    audio.play(tmp_path / "q.wav")
+    audio.stop_playing()
+    assert not sd.stream.active and not audio.playing()
 
 
 def test_missing_speaker_does_not_break_chimes(sd):

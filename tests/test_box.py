@@ -6,7 +6,7 @@ import soundfile as sf
 
 from boxd.audio import RATE, SilentAudio, make_voice_note
 from boxd.config import Config
-from boxd.controller import Controller, SpeakerFailed, State
+from boxd.controller import HOLD_S, Controller, SpeakerFailed, State
 from boxd.mailman import Mailman
 from boxd.store import Store
 from boxd.transport import Incoming, NotSent, Offline, Rejected, Unsure
@@ -45,12 +45,33 @@ class Rig:
         self.c.press(slot)
         self.c.release(slot)
 
+    def hold(self, slot, secs=0.0):
+        """Holds until it is recording, and then for `secs` more."""
+        self.c.press(slot)
+        self.run(HOLD_S + 0.5)
+        assert self.c.state is State.RECORDING and self.c.person["slot"] == slot
+        self.run(secs)
+
+    def mash(self, slot, times=10, down=0.1, gap=0.1):
+        for _ in range(times):
+            self.c.press(slot)
+            self.run(down)
+            self.c.release(slot)
+            self.run(gap)
+
     def arrives(self, person, secs=1.0, wa_id=None):
         wa_id = wa_id or f"m{self.store.last_inbox_id()}"
         path = self.tmp / f"{wa_id}.ogg"
         sf.write(str(path), voice(secs), RATE, format="OGG", subtype="OPUS")
         self.store.add_incoming(wa_id, person, path, NOON + self.t)
         return path.name
+
+    def heard(self, person, secs=1.0):
+        """One he has listened to already."""
+        name = self.arrives(person, secs)
+        self.store.mark_played(self.store.last_inbox_id(), NOON + self.t)
+        self.c.tick()
+        return name
 
     def queued(self):
         return self.store.outbox()
@@ -62,45 +83,31 @@ def rig(tmp_path):
 
 
 # recording
-def test_quiet_ends_a_tapped_one_if_he_forgets_to(rig):
-    rig.audio.mic = voice(4)
-    rig.tap(1)
-    rig.run(0.5)
-    assert rig.c.state is State.RECORDING and rig.c.lights() == {1: "pulse"}
-    rig.run(9)
-    assert rig.c.state is State.IDLE and rig.c.lights() == {}
-    [m] = rig.queued()
-    assert m["person_id"] == rig.nani and sf.info(m["path"]).duration == pytest.approx(9, abs=0.4)
-    assert rig.audio.log == ["go", "sent"]
-
-
-def test_short_pause_does_not_cut_him_off(rig):
-    rig.audio.mic = np.concatenate([voice(2), hush(4), voice(2)])
-    rig.tap(0)
-    rig.run(14)
-    [m] = rig.queued()
-    assert sf.info(m["path"]).duration == pytest.approx(13, abs=0.4)
-
-
 @pytest.mark.parametrize("noise", [0.0, 0.2])      # as loud as talking, like a TV nearby
 def test_holding_records_until_he_lets_go(rig, noise):
     rig.audio.mic = np.concatenate([hush(8), voice(2), hush(10), voice(2), hush(30, noise)])
-    rig.c.press(0)
-    rig.run(22.2)                              # longer pauses than a tap would allow
-    assert rig.c.state is State.RECORDING and rig.c.lights() == {0: "pulse"} and not rig.c.ending
-    rig.c.release(0)
+    rig.hold(1, 22)                            # long pauses don't end it
+    assert rig.c.state is State.RECORDING and rig.c.lights() == {1: "pulse"} and not rig.c.ending
+    rig.c.release(1)
     rig.run(0.8)
     assert rig.c.state is State.RECORDING and rig.c.ending
     rig.run(0.3)
     [m] = rig.queued()
     assert rig.c.state is State.IDLE and rig.c.lights() == {} and rig.audio.log == ["go", "sent"]
-    assert sf.info(m["path"]).duration == pytest.approx(23, abs=0.4)
+    assert m["person_id"] == rig.nani and sf.info(m["path"]).duration == pytest.approx(23.2, abs=0.4)
+
+
+def test_nothing_happens_until_a_press_is_a_hold(rig):
+    rig.c.press(0)
+    rig.run(HOLD_S - 0.1)
+    assert rig.c.state is State.IDLE and rig.audio.log == [] and rig.c.lights() == {}
+    rig.run(0.2)
+    assert rig.audio.log == ["go"] and rig.c.lights() == {0: "pulse"}
 
 
 def test_a_slip_of_the_hand_loses_nothing(rig):
     rig.audio.mic = voice(30)
-    rig.c.press(0)
-    rig.run(3)
+    rig.hold(0, 2.5)
     for held in (2, 0.1, 2):                   # finds the button again each time, once only briefly
         rig.c.release(0)
         rig.run(0.8)
@@ -117,61 +124,32 @@ def test_a_slip_of_the_hand_loses_nothing(rig):
 def test_pressing_too_late_after_a_slip_starts_another(rig):
     rig.audio.mic = voice(30)
     for _ in range(2):
-        rig.c.press(0)
-        rig.run(3)
+        rig.hold(0, 2)
         rig.c.release(0)
         rig.run(1.1)                           # the chime is still playing when he presses again
     assert len(rig.queued()) == 2 and rig.audio.log == ["go", "sent", "go", "sent"]
 
 
-@pytest.mark.parametrize("noise", [0.0, 0.2])
-def test_pressing_again_ends_a_tapped_one(rig, noise):
-    rig.audio.mic = np.concatenate([voice(4), hush(30, noise)])
-    rig.tap(0)
+def test_letting_go_before_talking_sends_nothing(rig):
+    rig.audio.mic = np.concatenate([hush(1), voice(30)])
+    rig.hold(0, 0.3)
+    rig.c.release(0)                           # and he talks only now
+    assert rig.c.state is State.IDLE and rig.audio.log == ["go", "no"]
     rig.run(5)
-    rig.c.press(0)
-    rig.run(0.2)
-    assert rig.c.state is State.RECORDING      # it ends when the button comes up
-    rig.c.release(0)
-    [m] = rig.queued()
-    assert rig.c.state is State.IDLE and rig.audio.log == ["go", "sent"]
-    assert sf.info(m["path"]).duration == pytest.approx(5, abs=0.4)
+    assert rig.queued() == [] and not list(rig.tmp.glob("*.flac")) and not list(rig.tmp.glob("*.part"))
 
 
-def test_pressing_again_before_talking_ends_nothing(rig):
-    rig.audio.mic = np.concatenate([hush(4), voice(2), hush(30)])
-    rig.tap(0)
-    for _ in range(3):
-        rig.run(1)
-        rig.tap(0)
-    rig.run(4)
-    assert rig.c.state is State.RECORDING and rig.queued() == []
-    rig.tap(0)
-    assert len(rig.queued()) == 1
-
-
-def test_a_tap_then_a_hold_ends_by_letting_go(rig):
+@pytest.mark.parametrize("held", [HOLD_S + 0.04, HOLD_S + 0.1])
+def test_letting_go_before_the_beep_ends_closes_the_mic(rig, held):
+    closed = []
+    rig.audio.close_mic = lambda: closed.append(1)
     rig.audio.mic = voice(30)
-    rig.tap(0)
-    rig.run(2)
     rig.c.press(0)
+    rig.run(held)
+    assert rig.c.state is State.STARTING
+    rig.c.release(0)
     rig.run(3)
-    rig.c.release(0)
-    rig.run(0.8)
-    assert rig.c.state is State.RECORDING
-    rig.run(0.3)
-    [m] = rig.queued()
-    assert sf.info(m["path"]).duration == pytest.approx(6, abs=0.4)
-
-
-def test_letting_go_before_talking_is_like_a_tap(rig):
-    rig.audio.mic = np.concatenate([hush(2), voice(2), hush(3), voice(2), hush(30)])
-    rig.c.press(0)
-    rig.run(1)
-    rig.c.release(0)
-    rig.run(15)
-    [m] = rig.queued()
-    assert sf.info(m["path"]).duration == pytest.approx(14, abs=0.4)
+    assert closed and rig.c.state is State.IDLE and rig.queued() == [] and rig.audio.log == ["go", "no"]
 
 
 def test_holding_in_silence_sends_nothing(rig):
@@ -183,65 +161,67 @@ def test_holding_in_silence_sends_nothing(rig):
     assert rig.c.state is State.IDLE and rig.queued() == [] and rig.audio.log == ["go", "no"]
 
 
-def test_mashing_ends_one_message_and_starts_nothing(rig):
-    rig.arrives(rig.gran)                      # there is something to replay
-    rig.tap(0)
+@pytest.mark.parametrize("down, gap", [(0.02, 0.02), (0.1, 0.1), (0.4, 0.5), (0.6, 1.2)])
+def test_mashing_never_sends(rig, down, gap):
+    """However noisy he is, and whether or not there is something to play."""
+    rig.audio.mic = voice(60)
+    rig.heard(rig.gran)
+    for slot in (0, 1):
+        rig.mash(slot, 20, down, gap)
+    assert rig.queued() == [] and "go" not in rig.audio.log
+
+
+def test_mashing_after_a_message_starts_no_other(rig):
+    rig.audio.mic = voice(60)
+    rig.heard(rig.gran)
+    rig.hold(0, 3)
+    rig.c.release(0)
+    rig.run(1.1)
+    rig.mash(0, 20)
     rig.run(2)
-    rig.audio.mic = voice(30)
-    rig.tap(0)
-    rig.run(2)
-    before = list(rig.audio.log)
-    for down, gap in [(0.1, 0.1)] * 10 + [(0.4, 0.5)] * 5:
-        rig.c.press(0)
-        rig.run(down)
-        rig.c.release(0)
-        rig.run(gap)
-    [m] = rig.queued()
-    assert rig.c.state is State.IDLE and rig.audio.log == before + ["sent"]
-    assert sf.info(m["path"]).duration == pytest.approx(2, abs=0.4)
-    rig.run(0.2)                               # he has left it alone, so this one counts
-    rig.tap(0)
-    rig.run(0.5)
-    assert rig.c.state is State.RECORDING
+    assert len(rig.queued()) == 1 and rig.audio.log.count("go") == 1 and rig.c.state is State.IDLE
 
 
-def test_mashing_to_start_does_not_end_it(rig):
-    rig.audio.mic = voice(30)
-    for _ in range(8):
-        rig.c.press(0)
-        rig.run(0.1)
-        rig.c.release(0)
-        rig.run(0.1)
-    rig.run(2)
-    assert rig.c.state is State.RECORDING and rig.queued() == []
-
-
-def test_after_a_press_ends_one_other_buttons_work_at_once(rig):
-    rig.audio.mic = voice(30)
-    rig.tap(0)
+def test_a_long_press_while_mashing_sends_nothing(rig):
+    rig.audio.mic = voice(60)
+    rig.mash(0, 5)
+    rig.mash(0, 1, down=HOLD_S + 0.1)
+    rig.mash(0, 20)
     rig.run(3)
-    rig.tap(0)
-    rig.tap(1)
-    rig.run(0.5)
-    assert rig.c.state is State.RECORDING and rig.c.person["slot"] == 1
+    assert rig.queued() == [] and rig.c.state is State.IDLE
 
 
 def test_other_button_ignored_while_recording(rig):
     rig.audio.mic = voice(30)
-    rig.tap(0)
-    rig.run(3)
+    rig.hold(0, 3)
     rig.tap(1)
-    assert rig.c.state is State.RECORDING and rig.c.person["slot"] == 0
+    rig.c.press(1)
+    rig.run(2)
+    rig.c.release(1)
+    assert rig.c.state is State.RECORDING and rig.c.person["slot"] == 0 and rig.c.held
 
 
-@pytest.mark.parametrize("let_go", [True, False])     # or something lies on the button
-def test_stops_at_the_limit(rig, let_go):
-    rig.audio.mic = voice(90)
+def test_two_buttons_at_once_count_as_the_first(rig):
+    rig.audio.mic = voice(30)
     rig.c.press(0)
-    if let_go:
-        rig.c.release(0)
-    rig.run(61)
+    rig.run(0.1)
+    rig.c.press(1)
+    rig.run(3)
+    assert rig.c.state is State.RECORDING and rig.c.person["slot"] == 0
+    rig.c.release(1)
+    assert rig.c.held
+    rig.c.release(0)
+    rig.run(3)
+    assert [m["person_id"] for m in rig.queued()] == [rig.gran] and rig.c.state is State.IDLE
+
+
+def test_stops_at_the_limit(rig):
+    """Something may be lying on the button."""
+    rig.audio.mic = voice(90)
+    rig.hold(0, 61)
     assert rig.c.state is State.IDLE
+    rig.run(5)
+    assert rig.c.state is State.IDLE           # still down, but that starts nothing
     rig.c.release(0)
     rig.run(5)
     [m] = rig.queued()
@@ -251,29 +231,30 @@ def test_stops_at_the_limit(rig, let_go):
 @pytest.mark.parametrize("noise", [0.0, 0.004, 0.015])
 def test_saying_nothing_sends_nothing(rig, noise):
     rig.audio.mic = hush(30, noise)
-    rig.tap(0)
-    rig.run(8)
+    rig.hold(0, 8)
+    rig.c.release(0)
     assert rig.c.state is State.IDLE and rig.queued() == []
     assert not list(rig.tmp.glob("*.flac")) and not list(rig.tmp.glob("*.part"))
 
 
 def test_knock_is_not_speech(rig):
     rig.audio.mic = np.concatenate([hush(1), np.full(int(RATE * .04), .9, np.float32), hush(9)])
-    rig.tap(0)
-    rig.run(8)
+    rig.hold(0, 8)
+    rig.c.release(0)
+    rig.run(2)
     assert rig.queued() == []
 
 
 def test_talks_over_background_noise(rig):
     rig.audio.mic = hush(20, 0.01) + np.concatenate([hush(1), voice(3), hush(16)])
-    rig.tap(0)
-    rig.run(11)
+    rig.hold(0, 6)
+    rig.c.release(0)
+    rig.run(2)
     assert len(rig.queued()) == 1
 
 
 def test_unplugged_mic_cannot_hang_the_box(rig):
-    rig.tap(0)
-    rig.run(0.5)
+    rig.hold(0)
     stuck = rig.audio.recording()
     rig.audio.recording = lambda: stuck
     rig.run(63)
@@ -284,7 +265,7 @@ def test_missing_mic_returns_to_idle(rig):
     def broken():
         raise OSError("no mic")
     rig.audio.open_mic = broken
-    rig.tap(0)
+    rig.c.press(0)
     rig.run(1)
     assert rig.c.state is State.IDLE and rig.audio.log == ["no"]
 
@@ -295,7 +276,7 @@ def test_the_beep_waits_for_a_slow_mic(rig):
     rig.audio.mic = voice(3)
     rig.c.press(0)
     rig.run(2)
-    assert rig.audio.log == [] and rig.c.lights() == {0: "pulse"}     # but the light shows at once
+    assert rig.audio.log == [] and rig.c.lights() == {0: "pulse"}     # but the light already shows
     ready[0] = True
     rig.run(1)
     assert rig.audio.log == ["go"] and rig.c.state is State.RECORDING
@@ -307,21 +288,20 @@ def test_the_beep_waits_for_a_slow_mic(rig):
 
 
 def test_presses_count_from_when_they_happened(rig):
-    """The mic took 2 seconds to open, and only then are the presses seen."""
-    a = rig.arrives(rig.gran)
-    rig.tap(0)
-    rig.run(2)
-    closed = []
-    rig.audio.close_mic = lambda: closed.append(1)
+    """The mic took 2 seconds to open, and only then is it seen that he let go."""
+    rig.audio.mic = voice(30)
     began = rig.t
     rig.c.press(0, began)
-    rig.c.tick()
+    rig.run(HOLD_S + 0.02)
     rig.t += 2
-    for kind, at in (("release", .1), ("press", .3), ("release", .4), ("press", .6), ("release", .7)):
-        getattr(rig.c, kind)(0, began + at)
-    assert rig.audio.log[-1] == a and rig.c.state is State.PLAYING and closed
-    rig.run(2)
+    rig.c.release(0, began + 1)
+    rig.run(1)
     assert rig.c.state is State.IDLE and rig.queued() == []
+    a = rig.heard(rig.gran)
+    rig.t += 2
+    rig.c.press(0, rig.t - 1.5)                # a tap that the box was too busy to see
+    rig.c.release(0, rig.t - 1.4)
+    assert rig.c.state is State.PLAYING and rig.audio.log[-1] == a
 
 
 # listening
@@ -390,66 +370,68 @@ def test_message_waits_while_the_speaker_is_missing(rig):
     assert a in rig.audio.log and rig.c.lights() == {}
 
 
-def two_taps(rig, down=0.1, gap=0.2):
-    for _ in range(2):
-        rig.c.press(0)
-        rig.run(down)
-        rig.c.release(0)
-        rig.run(gap)
-
-
-@pytest.mark.parametrize("down, gap", [(0.02, 0.02), (0.1, 0.2), (0.4, 0.4)])
-def test_two_quick_taps_replay_the_last_message(rig, down, gap):
-    a = rig.arrives(rig.gran)
-    rig.tap(0)
-    rig.run(2)
+def test_a_tap_replays_the_last_message(rig):
+    rig.heard(rig.gran)
+    b = rig.heard(rig.gran)
     rig.audio.mic = voice(30)                  # even if the room is noisy
-    two_taps(rig, down, gap)
-    assert rig.audio.log[-1] == a and rig.c.state is State.PLAYING
+    for _ in range(2):
+        rig.audio.log.clear()
+        rig.tap(0)
+        assert rig.audio.log == [b] and rig.c.state is State.PLAYING and rig.c.lights() == {}
+        rig.run(2)
+        assert rig.c.state is State.IDLE and rig.queued() == []
+
+
+def test_a_tap_with_nothing_to_play_says_so(rig):
+    rig.heard(rig.gran)
+    rig.audio.log.clear()
+    rig.tap(1)
     rig.run(2)
-    assert rig.c.state is State.IDLE and rig.queued() == []
-    assert not list(rig.tmp.glob("*.flac")) and not list(rig.tmp.glob("*.part"))
+    assert rig.audio.log == ["no"] and rig.c.state is State.IDLE
 
 
-def test_two_taps_with_nothing_to_replay_still_record(rig):
-    rig.audio.mic = voice(4)
-    two_taps(rig)
-    rig.run(12)
-    assert len(rig.queued()) == 1
+def test_a_hold_records_even_on_a_lit_button(rig):
+    a = rig.arrives(rig.gran)
+    rig.audio.mic = voice(30)
+    rig.hold(0, 2)
+    rig.c.release(0)
+    rig.run(2)
+    assert len(rig.queued()) == 1 and a not in rig.audio.log
+    assert rig.c.lights() == {0: "on"}         # she is still waiting to be heard
 
 
-@pytest.mark.parametrize("gap, hold", [(1.0, 0.1), (0.2, 3.0)])     # slow taps; a tap, then a hold
-def test_only_two_quick_taps_replay(rig, gap, hold):
+@pytest.mark.parametrize("slot", [0, 1])
+def test_a_hold_interrupts_a_message_and_loses_nothing(rig, slot):
+    a = rig.arrives(rig.gran, 10)
+    rig.audio.mic = voice(30)
+    rig.tap(0)
+    rig.run(1)
+    rig.hold(slot, 2)
+    assert rig.store.unplayed_counts() == {0: 1}
+    rig.c.release(slot)
+    rig.run(2)
+    assert [m["person_id"] for m in rig.queued()] == [(rig.gran, rig.nani)[slot]]
+    rig.tap(0)
+    assert rig.audio.log[-1] == a
+    rig.run(11)
+    assert rig.c.lights() == {} and rig.c.state is State.IDLE
+
+
+def test_a_hold_that_began_as_a_message_ended_still_counts(rig):
     rig.arrives(rig.gran)
     rig.tap(0)
-    rig.run(2)
-    rig.audio.mic = voice(4)
-    rig.tap(0)
-    rig.run(gap)
-    rig.c.press(0)
-    rig.run(hold)
-    rig.c.release(0)
-    rig.run(12)
-    assert len(rig.queued()) == 1
-
-
-def test_a_hold_that_began_on_a_lit_button_only_plays(rig):
-    a = rig.arrives(rig.gran)
-    rig.c.press(0)
-    rig.run(4)
-    rig.c.release(0)
-    rig.run(1)
-    assert rig.audio.log == [a] and rig.c.state is State.IDLE
+    rig.run(0.8)
+    rig.hold(0)
 
 
 def test_no_chime_during_a_recording(rig):
     rig.audio.mic = voice(4)
-    rig.tap(0)
-    rig.run(1)
+    rig.hold(0, 1)
     rig.arrives(rig.nani)
     rig.run(2)
     assert "new" not in rig.audio.log
-    rig.run(9)
+    rig.c.release(0)
+    rig.run(3)
     assert rig.audio.log == ["go", "sent", "new"]
 
 
@@ -458,7 +440,9 @@ def test_quiet_hours(rig):
     rig.cfg.quiet_start, rig.cfg.quiet_end = clock(11), clock(13)
     rig.arrives(rig.gran)
     rig.tap(0)
-    rig.run(1)
+    rig.c.press(0)
+    rig.run(2)
+    rig.c.release(0)
     assert rig.audio.log == [] and rig.c.lights() == {} and rig.c.state is State.IDLE
     rig.t += 3600
     assert rig.c.lights() == {0: "on"}
@@ -474,13 +458,22 @@ def test_hourly_limit(rig):
     rig.cfg.max_sends_per_hour = 2
     for _ in range(2):
         rig.store.queue_send(rig.gran, "x", NOON)
-    rig.tap(0)
+    rig.c.press(0)
     rig.run(1)
+    rig.c.release(0)
     assert rig.audio.log == ["no"] and rig.c.state is State.IDLE
+    a = rig.heard(rig.gran, 3)
+    rig.tap(0)                                 # he can still listen
+    rig.run(0.5)
+    rig.c.press(0)                             # and a hold doesn't cut that off for nothing
+    rig.run(1)
+    assert rig.audio.log[-1] == a and rig.c.state is State.PLAYING
 
 
 def test_unassigned_button_does_nothing(rig):
     rig.tap(5)
+    rig.c.press(5)
+    rig.run(2)
     assert rig.c.state is State.IDLE and rig.audio.log == []
 
 
@@ -688,10 +681,10 @@ def test_settings_are_checked_together():
 def test_settings_saved_by_an_older_version_still_load(tmp_path):
     from boxd.box import Box
     store = Store(tmp_path / "box.db")
-    store.save_setting("config", {"volume": 0.4, "end_silence_s": 3.0, "release_silence_s": 2.0})
+    store.save_setting("config", {"volume": 0.4, "tap_silence_s": 3.0, "no_speech_s": 9.0})
     store.close()
     cfg = Box(tmp_path, None, lambda cfg: SilentAudio(lambda: 0.0)).cfg
-    assert (cfg.volume, cfg.release_wait_s, cfg.tap_silence_s) == (0.4, 1.0, 5.0)
+    assert (cfg.volume, cfg.release_wait_s) == (0.4, 1.0)
 
 
 def test_voice_note_format(tmp_path):

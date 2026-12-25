@@ -229,6 +229,10 @@ class DeviceAudio:
             self.sd.stop()
         return bool(self._out)
 
+    def stop_playing(self):
+        self._out = None
+        self.sd.stop()
+
     def open_mic(self):
         self.close_mic()
         self._blocks = blocks = queue.SimpleQueue()
@@ -315,6 +319,9 @@ class SilentAudio:
 
     def playing(self):
         return self.mono() < self.until
+
+    def stop_playing(self):
+        self.until = self.mono()
 
     def open_mic(self):
         pass

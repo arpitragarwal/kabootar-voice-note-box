@@ -350,4 +350,4 @@ def test_number_fields_match_the_limits():
     from boxd.config import LIMITS
     page = (Path(__file__).parent.parent / "boxd" / "settings.html").read_text()
     fields = re.findall(r'type="(?:number|range)" name="(\w+)" min="([\d.]+)" max="([\d.]+)"', page)
-    assert len(fields) == 5 and all(LIMITS[n] == (float(a), float(b)) for n, a, b in fields)
+    assert len(fields) == 4 and all(LIMITS[n] == (float(a), float(b)) for n, a, b in fields)
