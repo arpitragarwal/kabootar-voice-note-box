@@ -197,7 +197,6 @@ In the last case, a relative whose phone was off the whole time could get the me
 **Not built yet**
 - A separate speaker for the chimes and pigeons, because one from the handset may not be heard across a room
 - An alert to a parent if WhatsApp disconnects
-- The case
 
 ## Where the code is
 
