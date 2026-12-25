@@ -116,7 +116,8 @@ async function refresh() {
       idle: (s.quiet ? "Asleep (quiet hours)" : s.people.length ? "Ready" : "Add people on the settings page") + link,
       opening: `Getting the mic ready for ${s.person}. Talk after the beep`,
       starting: `Getting the mic ready for ${s.person}. Talk after the beep`,
-      recording: s.held ? `Recording for ${s.person}. Let go when done` : `Still listening for ${s.person}. Sends once it's quiet`,
+      recording: s.held ? `Recording for ${s.person}. Let go when done`
+        : s.ending ? `Sending to ${s.person}. Press again to carry on` : `Recording for ${s.person}. Press again when done`,
       playing: `Playing ${s.person}'s message`}[s.state];
     $("offline").checked = s.offline;
     showSent(s.sent);

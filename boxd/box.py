@@ -28,7 +28,7 @@ class Box:
                                      time.time, time.monotonic, log=log)
         self.mailman = Mailman(self.store, transport, data / "outgoing", log=log, retry_s=2)
         self.events, self._stop = queue.SimpleQueue(), threading.Event()
-        self.view = {"state": "idle", "held": False, "lights": {}}
+        self.view = {"state": "idle", "held": False, "ending": False, "lights": {}}
 
     def configure(self, changes):
         self.cfg.update(changes)
@@ -41,6 +41,7 @@ class Box:
     def _show(self):
         person = self.controller.person
         self.view = {"state": self.controller.state.value, "held": self.controller.held,
+                     "ending": self.controller.ending,
                      "person": person["name"] if person else None,
                      "lights": self.controller.lights()}
 

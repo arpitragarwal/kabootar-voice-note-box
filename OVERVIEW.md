@@ -77,7 +77,7 @@ One command on the Mac, `deploy/install.sh`, does both:
 ### From him to Grandma
 
 1. He holds Grandma's unlit button. The light pulses at once. As soon as the mic is ready, the box beeps and recording starts.
-2. It never stops while he holds the button, up to 60 seconds. After he lets go, it stops once he's been quiet for 2 seconds. If he only tapped the button, it stops after 5 seconds of quiet. If he never spoke, it's thrown away.
+2. It never stops while he holds the button, up to 60 seconds. Letting go ends it a second later, however noisy the room is. If his hand only slipped, pressing again within that second carries on with the same recording. If he tapped the button instead of holding it, pressing again ends it, and so do 5 seconds of quiet in case he forgets. If he never spoke, it's thrown away.
 3. The recording is saved to disk at full quality and joins the **outbox**. A chime plays. From here on, a power cut can't lose it.
 4. Within about a second, `boxd` trims the silence at the end, converts it to WhatsApp's voice-note format and hands it to wacli. The saved recording isn't trimmed.
 5. WhatsApp confirms it, and the message is marked as sent.
@@ -107,10 +107,12 @@ The chime in step 3 means "saved and on its way", not "delivered".
 | When | He presses | What happens |
 |---|---|---|
 | Light on | That button | Plays their new messages with a ding between them, then the light goes out |
-| Light off | Holds that button and talks | Beeps, records for as long as he holds, and sends after 2 seconds of quiet once he lets go |
-| Light off | Taps that button, then talks | Beeps, records, and sends after 5 seconds of quiet |
+| Light off | Holds that button and talks | Beeps, records for as long as he holds, and sends a second after he lets go |
+| Light off | Taps that button, then talks | Beeps and records until he presses again, or until 5 seconds of quiet |
 | Light off | Taps that button twice, quickly | Replays that person's last message |
-| Recording | The same button | Keeps recording, so a slip or mashing can't cut him off |
+| Recording, within a second of letting go | The same button | Carries on with the same recording, so a slip doesn't cut him off |
+| Recording after a tap | The same button | Sends it. If he hasn't spoken yet, it keeps listening |
+| Just sent by a press | The same button, still mashing | Nothing, until he's left it alone for 0.6 seconds |
 | Recording | Another button | Nothing |
 | Playing | Any button | Nothing, so mashing can't skip a message |
 | Quiet hours | Any button | Nothing |

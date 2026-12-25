@@ -12,7 +12,7 @@ from enum import Enum
 
 
 HOLD_S = 0.7           # down for less than this is a tap
-DOUBLE_TAP_S = 0.6     # longest gap between two quick taps
+DOUBLE_TAP_S = 0.6     # longest gap between two quick taps, and between presses when he mashes
 
 
 class SpeakerFailed(Exception):
@@ -40,6 +40,7 @@ class Controller:
         self._current = None      # inbox row being played; none during the ding between two
         self._path = None
         self._forget_presses()
+        self._ended = None        # (slot, when) a press ended a message, until he leaves that button alone
         self._rec_began = 0.0
         self._seen_inbox = store.last_inbox_id()
 
@@ -47,13 +48,19 @@ class Controller:
     def press(self, slot, at=None):
         at = self.mono() if at is None else at
         if self.state in TALKING and self.person["slot"] == slot:
+            self._mashed = self._up_at is not None and at - self._up_at <= DOUBLE_TAP_S
             # Only the second press can make a double tap, so that mashing
             # later on never throws away what he has said.
-            self._second = self._tapped_at is not None and at - self._tapped_at <= DOUBLE_TAP_S
+            self._second = self._mashed and self._tapped_at is not None
             self._down_at, self._tapped_at, self._first = at, None, False
+            self._ends_at = None   # his hand slipped, so the same message goes on
             return
         if self.state is not State.IDLE:
             return                 # mashing can't skip or interrupt
+        if self._ended and self._ended[0] == slot and at - self._ended[1] <= DOUBLE_TAP_S:
+            self._ended = slot, at
+            return                 # still mashing, so this is not a new message
+        self._ended = None
         person = self.store.person_at(slot)
         if person is None or self.cfg.is_quiet(self.wall()):
             return
@@ -71,16 +78,23 @@ class Controller:
 
     def release(self, slot, at=None):
         at = self.mono() if at is None else at
+        if self._ended and self._ended[0] == slot:
+            self._ended = slot, at
         if self._down_at is None or self.person["slot"] != slot:
             return
         tap = at - self._down_at < HOLD_S
-        self._down_at = None
+        self._down_at, self._up_at = None, at
         if tap and self._second:
             self._replay()
-        elif tap:
-            self._tapped_at = at if self._first else None
-        elif self.state is State.RECORDING and self.audio.recording().heard_speech:
-            self._held_to_talk = True
+            return
+        self._tapped_at = at if tap and self._first else None
+        if self.state is not State.RECORDING or not self.audio.recording().heard_speech:
+            return                 # nothing to send yet, so keep listening
+        if self._held_to_talk or not tap:
+            self._held_to_talk, self._ends_at = True, at + self.cfg.release_wait_s
+        elif not self._first and not self._mashed:
+            self._finish_recording()
+            self._ended = slot, at
 
     def tick(self):
         if self.state is State.OPENING:
@@ -97,6 +111,11 @@ class Controller:
     @property
     def held(self):
         return self._down_at is not None
+
+    @property
+    def ending(self):
+        """He let go, and the message ends in a moment unless he presses again."""
+        return self._ends_at is not None
 
     # recording
     def _open_mic(self):
@@ -130,15 +149,17 @@ class Controller:
 
     def _check_recording(self):
         rec, cfg = self.audio.recording(), self.cfg
-        quiet = cfg.release_silence_s if self._held_to_talk else cfg.tap_silence_s
         # The second test covers an unplugged mic, where sound stops arriving.
         if (rec.elapsed >= cfg.max_record_s
                 or self.mono() - self._rec_began >= cfg.max_record_s + 2):
             self._finish_recording()
         elif self.held:
             pass                   # never cut him off while he holds the button
-        elif rec.heard_speech and rec.silence >= quiet:
-            self._finish_recording()
+        elif self.ending:
+            if self.mono() >= self._ends_at:     # whatever the room sounds like
+                self._finish_recording()
+        elif rec.heard_speech and rec.silence >= cfg.tap_silence_s:
+            self._finish_recording()             # he tapped, and forgot to press again
         elif not rec.heard_speech and rec.elapsed >= cfg.no_speech_s:
             self._finish_recording()
 
@@ -208,10 +229,13 @@ class Controller:
 
     def _forget_presses(self):
         self._down_at = None        # when the button went down, while it still is
+        self._up_at = None          # when it last came up
         self._first = True          # no press since the one that began this
         self._tapped_at = None      # when that one ended, if it was a tap
-        self._second = False        # this press came right after that tap
+        self._mashed = False        # this press came right after the last one
+        self._second = False        # the same, and the last one was that first tap
         self._held_to_talk = False  # he talked while holding, then let go
+        self._ends_at = None        # when the message ends, once he has let go
 
     def _announce(self):
         if self.audio.playing():   # asked every time, because it also lets go of the speaker
