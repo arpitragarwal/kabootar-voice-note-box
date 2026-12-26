@@ -6,7 +6,6 @@ Tests steer it with control.json in the store folder. It logs every command to c
 import hashlib
 import hmac
 import json
-import os
 import signal
 import sqlite3
 import sys

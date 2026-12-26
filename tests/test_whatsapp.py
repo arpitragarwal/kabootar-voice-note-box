@@ -1,6 +1,5 @@
 """The WhatsApp link, against a stand-in for wacli and, where present, the real program."""
 import json
-import os
 import shutil
 import sqlite3
 import stat

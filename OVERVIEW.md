@@ -2,7 +2,7 @@
 
 Kabootar is a box with one photo button per relative, for a 2–3-year-old. He holds a button and talks, and that relative gets a WhatsApp voice note. When they reply, their button lights up and he taps it to listen. Relatives just use WhatsApp.
 
-This page describes what is built as of December 22, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. The first physical button works; its light isn't switched by the box yet. [What's left](#whats-left) has the full list.
+This page describes what is built as of December 25, 2026. The software runs on the Raspberry Pi, linked to real WhatsApp. Sound goes through a USB handset. Five real buttons and their lights work. [What's left](#whats-left) has the full list.
 
 To install or run it, see the [README](README.md).
 
@@ -57,7 +57,7 @@ Everything has a fixed place on the Pi:
 | `/etc/kabootar.env` | Options: archive destination, which mic and speaker to use |
 | `/etc/systemd/system/kabootar.service` | Tells systemd how to run `boxd` |
 
-`boxd` runs under its own account, also called `boxd`, which can change its data folder and nothing else on the Pi. The one exception is the temporary earbuds mode, described in the [README](README.md), where it runs under the account signed in to the Pi's desktop.
+`boxd` runs under its own account, also called `boxd`, which can change its data folder and nothing else on the Pi.
 
 ### Installing and updating
 

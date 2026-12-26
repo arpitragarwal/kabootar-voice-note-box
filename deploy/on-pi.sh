@@ -4,8 +4,7 @@ set -euo pipefail
 
 zone=$1
 password=$2
-sound=$3           # usb, or earbuds to use whatever the Pi's desktop uses
-wifi=$4            # lock, unlock or leave: see pi-wifi.sh
+wifi=$3            # lock, unlock or leave: see pi-wifi.sh
 code=$(cd "$(dirname "$0")/.." && pwd)
 root=/opt/kabootar
 data=/var/lib/kabootar
@@ -20,8 +19,8 @@ fail() { printf '\nStopped: %s\n' "$*" >&2; exit 1; }
 box() {
     local app=$1
     shift
-    systemd-run --quiet --pipe --wait --collect ${settings[@]+"${settings[@]}"} \
-        -p User="$account" -p SupplementaryGroups="audio gpio" -p WorkingDirectory="$app" \
+    systemd-run --quiet --pipe --wait --collect \
+        -p User=boxd -p SupplementaryGroups="audio gpio" -p WorkingDirectory="$app" \
         -p EnvironmentFile=/etc/kabootar.env \
         $root/venv/bin/python -m boxd --data $data --wacli $root/wacli-$wacli/wacli "$@"
 }
@@ -31,25 +30,11 @@ box() {
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' ||
     fail "this Pi needs a newer Raspberry Pi OS (Trixie). Write the SD card again with the current one"
 
-account=boxd
-settings=()
-packages=()
-if [ "$sound" = earbuds ]; then
-    # Desktop sound, Bluetooth included, belongs to whoever is signed in to the
-    # desktop. So for now the box runs as them.
-    account=${SUDO_USER:-root}
-    [ "$account" != root ] || fail "run this through install.sh"
-    session=/run/user/$(id -u "$account")
-    [ -S "$session/pipewire-0" ] || fail "sign in to the Pi's desktop as $account first, then run this again"
-    settings=("--setenv=XDG_RUNTIME_DIR=$session" --setenv=KABOOTAR_MIC=pipewire --setenv=KABOOTAR_SPEAKER=pipewire --setenv=KABOOTAR_BOOST=8)
-    packages=(pipewire-alsa)
-fi
-
 step "Installing system packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get -q update
 apt-get -qy install --no-install-recommends \
-    alsa-utils avahi-daemon ca-certificates curl iw libportaudio2 procps python3-venv rclone ${packages[@]+"${packages[@]}"}
+    alsa-utils avahi-daemon ca-certificates curl iw libportaudio2 procps python3-venv rclone
 
 step "Keeping the Wi-Fi awake"
 # With power saving on, the Pi can browse but misses phones that try to reach it.
@@ -100,35 +85,15 @@ chmod -R u=rwX,go=rX $root/app.new
 $root/venv/bin/python -m compileall -q $root/app.new
 box $root/app.new --check || fail "a part marked FAILED above does not work. The box was not changed"
 
-if [ "$sound" = earbuds ]; then
-    step "Trying the earbuds"
-    box $root/app.new --sound-test || echo "  Carrying on anyway: the box can still play messages if you heard the pigeon."
-fi
-
 step "Starting the box"
 systemctl stop kabootar 2>/dev/null || true
-chown -R "$account:" $data
+chown -R boxd: $data
 ln -sfn $root/wacli-$wacli/wacli $root/wacli
 rm -rf $root/app
 mv $root/app.new $root/app
 install -m 644 "$code/deploy/kabootar.service" /etc/systemd/system/kabootar.service
-extra=/etc/systemd/system/kabootar.service.d
-rm -f $extra/earbuds.conf
-if [ "$sound" = earbuds ]; then
-    install -d -m 755 $extra
-    cat > $extra/earbuds.conf <<END
-# Temporary, from install.sh --earbuds. A plain install removes it.
-[Unit]
-After=user@$(id -u "$account").service
-
-[Service]
-User=$account
-Environment=HOME=$data XDG_RUNTIME_DIR=$session KABOOTAR_MIC=pipewire KABOOTAR_SPEAKER=pipewire KABOOTAR_BOOST=8
-# Only the sound of their desktop, not their files.
-ProtectHome=tmpfs
-BindReadOnlyPaths=$session
-END
-fi
+# Left by an older install that borrowed the desktop's sound.
+rm -f /etc/systemd/system/kabootar.service.d/earbuds.conf
 systemctl daemon-reload
 box $root/app "$password" || fail "could not set the settings password"
 systemctl enable --quiet kabootar
@@ -149,7 +114,4 @@ if [ "$wifi" != leave ]; then
 fi
 
 step "The box is running, and will start by itself whenever the Pi has power."
-if [ "$sound" = earbuds ]; then
-    echo "It is using the desktop's sound for now. Once the USB mic and speaker are in, install without --earbuds."
-fi
 echo "Settings page, from a phone on this Wi-Fi: http://$(hostname).local:8780"
