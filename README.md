@@ -1,6 +1,6 @@
 # Kabootar
 
-Kabootar (Hindi for "pigeon") is a toddler's voice-note box: photo buttons that send and play WhatsApp voice notes. [How it works](OVERVIEW.md) explains what's built, with diagrams.
+Kabootar (Hindi for "pigeon") is a toddler's voice-note box: photo buttons that send and play WhatsApp voice notes. [How it works](OVERVIEW.md) explains it in pictures.
 
 Try it on a Mac with its own mic and speaker, then open http://localhost:8737:
 
@@ -40,7 +40,7 @@ WhatsApp goes through [wacli](https://wacli.sh) 0.29.0, exactly that version. On
        deploy/install.sh NAME@kabootar.local
 
    If the Pi has another name, such as `raspberrypi`, use that in place of `kabootar` here and below. It ends by showing the settings page's address and password. Run it again to update the Pi, or with `--new-password` if you lose the password. Messages, people and settings on the Pi are kept.
-4. Open the settings page on your phone, link WhatsApp and add people. Unlink the Mac from the box's WhatsApp first, so that only one box answers.
+4. Open the settings page on your phone, link WhatsApp and add people. Unlink the Mac from the box's WhatsApp first, so that only one box answers. Open WhatsApp on the box's phone now and then, or the link expires.
 
 Buttons do nothing during quiet hours, 19:30 to 6:30 unless you change them. To press on-screen ones from the Mac, run this, leave it open, and go to http://localhost:8747.
 
