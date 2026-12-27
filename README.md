@@ -12,7 +12,7 @@ With real WhatsApp (needs the box's own number on a phone, never a family member
 
     .venv/bin/python -m boxd.sim --whatsapp
 
-Link it on the settings page. Add `--lan` to open that page from a phone on the same Wi-Fi, `--new-password` if you lose the password, and `--archive gdrive:Kabootar` to copy every message to Google Drive once [rclone](https://rclone.org) is installed and signed in.
+Link it on the settings page. Add `--lan` to open that page from a phone on the same Wi-Fi, `--new-password` if you lose the password, and `--archive gdrive:Kabootar` to copy every message to Google Drive once [rclone](https://rclone.org) is installed and signed in with [your own Google client](#google-drive-archive).
 
 First-time setup:
 
@@ -78,12 +78,20 @@ To see what the box is doing:
 
     ssh NAME@kabootar.local journalctl -u kabootar -f
 
-For the Google Drive archive (not tried yet), sign in on the Pi through the Mac's browser. The first line opens a session on the Pi and the second, run inside it, prints a link to open on the Mac. `drive.file` means the box can only see files it put there itself.
+### Google Drive archive
 
-    ssh -L 53682:localhost:53682 NAME@kabootar.local
-    sudo -H -u boxd rclone config create gdrive drive scope=drive.file
+The archive needs its own Google client, because the one that comes with rclone [stops working during 2026](https://rclone.org/drive/#making-your-own-client-id). Both steps here use the Google account that will hold the archive:
 
-Then set `KABOOTAR_ARCHIVE=gdrive:Kabootar` in `/etc/kabootar.env` and run `sudo systemctl restart kabootar`.
+1. On Google's [Personal setup page](https://console.cloud.google.com/auth/overview/personal), create a **Desktop app** client, and save its ID and secret, which is shown only once. An "External" app would have to be published first, or its sign-in ends after 7 days.
+2. Turn on the [Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) for the project that page made.
+
+Then sign in on the Pi through the Mac's browser. The first line opens a session on the Pi. The others run inside it, and the last prints a link to open on the Mac. `drive.file` means the box can only see files it put there itself.
+
+    ssh -L 53682:127.0.0.1:53682 NAME@kabootar.local
+    sudo -H -u boxd bash
+    cd; rclone config create gdrive drive scope drive.file client_id ID client_secret SECRET >/dev/null
+
+Type `exit` to leave the box's account, set `KABOOTAR_ARCHIVE=gdrive:Kabootar` in `/etc/kabootar.env` and run `sudo systemctl restart kabootar`.
 
 ## Private files
 
