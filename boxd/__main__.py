@@ -26,7 +26,7 @@ from .box import Box
 from .buttons import Buttons, find_pins
 from .config import Config
 from .launch import claim, listen, run
-from .settings import Settings, new_password
+from .settings import HOME, Settings, new_password
 from .sim import make_server
 from .store import Store
 from .whatsapp import DEFAULT_WACLI, VERSION, WhatsApp, wacli_version
@@ -157,7 +157,7 @@ def main():
         sys.exit("There is no settings password yet. Run this once with --new-password.")
     archive = Archive(box.store, args.data / "archive-batch", args.archive, args.rclone)
     on_screen = listen(lambda port: make_server(box, port), args.button_port)
-    settings = listen(lambda port: Settings(box, archive, "0.0.0.0", port), args.settings_port)
+    settings = listen(lambda port: Settings(box, archive, HOME, port), args.settings_port)
     print(f"Box running, settings page on port {settings.server.server_address[1]}", flush=True)
     buttons = Buttons(box)
     buttons.start()

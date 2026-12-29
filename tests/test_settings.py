@@ -4,6 +4,7 @@ import io
 import json
 import os
 import socket
+import struct
 import subprocess
 import sys
 import threading
@@ -20,7 +21,7 @@ from boxd.archive import Archive, cloud_name
 from boxd.audio import SilentAudio
 from boxd.box import Box
 from boxd.config import Config
-from boxd.settings import COOL_DOWN_S, NOTES, TRIES, Settings
+from boxd.settings import COOL_DOWN_S, HOME, NOTES, TRIES, Settings
 from boxd.sim import FakeRelatives, make_server
 from boxd.transport import Incoming
 
@@ -262,6 +263,57 @@ def test_simulator_only_answers_to_this_computer(site):
     finally:
         server.shutdown()
         server.server_close()
+
+
+@pytest.fixture
+def home(site):
+    if not socket.has_dualstack_ipv6():
+        pytest.skip("no IPv6 here")
+    server = Settings(site.box, site.settings.archive, HOME, 0).server
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def test_home_reaches_the_page_on_both_kinds_of_address(home):
+    for address in ("127.0.0.1", "::1"):
+        c = http.client.HTTPConnection(address, home.server_address[1], timeout=10)
+        c.request("GET", "/")
+        assert c.getresponse().status == 200, address
+        c.close()
+
+
+@pytest.mark.parametrize("visitor, box, welcome", [
+    ("::ffff:192.168.1.5", "::ffff:192.168.1.74", True),                # IPv4
+    ("2001:db8:1:1:aaaa::5", "2001:db8:1:1::74", True),
+    ("fe80::5%1", "fe80::74%1", True),
+    ("2001:db8:1:2::5", "2001:db8:1:1::74", False),
+    ("2607:f8b0::5", "2001:db8:1:1::74", False),
+], ids=["IPv4", "same network", "same link", "next network", "far away"])
+def test_the_internet_is_turned_away_on_ipv6(home, visitor, box, welcome):
+    request = SimpleNamespace(getsockname=lambda: (box, 8780, 0, 0))
+    assert home.verify_request(request, (visitor, 50000, 0, 0)) is welcome
+
+
+def test_hanging_up_early_does_not_stop_the_page(home):
+    port = home.server_address[1]
+    for address in ("127.0.0.1", "::1"):
+        for _ in range(20):
+            s = socket.create_connection((address, port), timeout=5)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))     # hang up at once
+            s.close()
+        c = http.client.HTTPConnection(address, port, timeout=5)
+        c.request("GET", "/")
+        assert c.getresponse().status == 200, address
+        c.close()
+
+
+def test_without_ipv6_the_page_still_opens(site, monkeypatch):
+    monkeypatch.setattr(socket, "has_dualstack_ipv6", lambda: False)
+    server = Settings(site.box, site.settings.archive, HOME, 0).server
+    assert server.address_family == socket.AF_INET
+    server.server_close()
 
 
 def test_failed_start_does_not_use_up_the_password(tmp_path):

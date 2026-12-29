@@ -7,9 +7,11 @@ this port to the internet.
 import functools
 import hashlib
 import hmac
+import ipaddress
 import json
 import re
 import secrets
+import socket
 import sqlite3
 import threading
 import time
@@ -28,6 +30,7 @@ BUTTONS = len(PINS)
 STAY_IN_S = 30 * 86400
 TRIES, COOL_DOWN_S = 5, 60
 NOTES = 40         # voice notes sent to the page at a time
+HOME = "::"        # as the host: everyone on the home network
 
 
 class Refused(Exception):
@@ -65,6 +68,30 @@ def clean_phone(text):
     if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
         raise Refused("Start the number with + and the country code, like +1 555 010 0001.")
     return digits
+
+
+class HomeServer(ThreadingHTTPServer):
+    """Answers on IPv6 as well as IPv4.
+
+    The box's name leads to both, and Firefox sometimes tries only IPv6.
+    """
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+    def verify_request(self, request, client_address):
+        """Turns away IPv6 visitors from outside the home.
+
+        The router hides the box's IPv4 address from the internet, but maybe not its
+        IPv6 ones. Everyone on the same network shares the first half of theirs.
+        """
+        try:
+            visitor, box = (ipaddress.IPv6Address(a[0]) for a in (client_address, request.getsockname()))
+        except Exception:         # already hung up. An error here would stop the page for everyone
+            return False
+        return visitor.ipv4_mapped is not None or int(visitor) >> 64 == int(box) >> 64
 
 
 class Settings:
@@ -296,4 +323,8 @@ class Settings:
                 except (Refused, json.JSONDecodeError) as e:
                     self.reply({"error": str(e) if isinstance(e, Refused) else "Bad request."}, 400)
 
-        return ThreadingHTTPServer((host, port), Handler)
+        if host != HOME:
+            return ThreadingHTTPServer((host, port), Handler)
+        if socket.has_dualstack_ipv6():
+            return HomeServer((host, port), Handler)
+        return ThreadingHTTPServer(("0.0.0.0", port), Handler)      # IPv6 is turned off here

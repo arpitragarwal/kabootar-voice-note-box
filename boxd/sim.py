@@ -18,7 +18,7 @@ from .archive import Archive
 from .audio import DeviceAudio, make_voice_note, pretend_audio
 from .box import Box
 from .launch import claim, listen, run
-from .settings import Settings
+from .settings import HOME, Settings
 from .transport import Incoming, Offline
 from .whatsapp import DEFAULT_WACLI, WhatsApp
 
@@ -185,7 +185,7 @@ def main():
               people=() if args.whatsapp else DEMO, quiet=args.whatsapp)
     archive = Archive(box.store, data / "archive-batch", args.archive, args.rclone)
     server = listen(lambda port: make_server(box, port), args.port)
-    settings = listen(lambda port: Settings(box, archive, "0.0.0.0" if args.lan else "127.0.0.1", port),
+    settings = listen(lambda port: Settings(box, archive, HOME if args.lan else "127.0.0.1", port),
                       args.settings_port)
     # Only now, so that a run which fails to start cannot use up the one showing.
     password = settings.new_password() if args.new_password else settings.first_password()
