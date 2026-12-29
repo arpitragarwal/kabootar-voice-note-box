@@ -154,7 +154,7 @@ def test_a_computer_with_no_pins_has_no_real_buttons(rig):
 
 def test_the_wiring_makes_sense():
     used = [pin for pair in PINS for pin in pair]
-    assert len(set(used)) == 16
+    assert len(set(used)) == 20
     # 0 and 1 are reserved, 2 and 3 have strong resistors, 14 and 15 are the Pi's console.
     assert not set(used) & {0, 1, 2, 3, 14, 15} and max(used) <= 27
 

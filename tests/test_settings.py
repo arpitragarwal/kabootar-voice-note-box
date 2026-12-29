@@ -119,7 +119,7 @@ def test_people(site):
                      (dict(name="X", phone="+919800000001", slot=0), "that number"),
                      (dict(name="", phone="+15550100001", slot=0), "name"),
                      (dict(name="X", phone="", slot=0), "phone number"),
-                     (dict(name="X", phone="+15550100001", slot=8), "button"),
+                     (dict(name="X", phone="+15550100001", slot=10), "button"),
                      (dict(name="X", phone="+15550100001"), "missing"),
                      (dict(name="X", lid="1@lid; drop", slot=0), "not valid")]:
         code, reply = site.do("person", **bad)

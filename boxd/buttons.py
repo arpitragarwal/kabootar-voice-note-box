@@ -8,9 +8,9 @@ import time
 from datetime import timedelta
 from glob import glob
 
-# GPIO numbers of the press and the light, for buttons 1 to 8. README.md has the
+# GPIO numbers of the press and the light, for buttons 1 to 10. README.md has the
 # places on the Pi's header. A button that isn't wired never looks pressed.
-PINS = ((17, 18), (27, 23), (22, 24), (5, 25), (6, 12), (13, 16), (19, 20), (26, 21))
+PINS = ((17, 18), (27, 23), (22, 24), (5, 25), (6, 12), (13, 16), (19, 20), (26, 21), (4, 10), (9, 11))
 # A press makes the contacts bounce, for up to 11 ms on the first real button.
 # The shortest real press or gap in the same test was 68 ms.
 SETTLE = timedelta(milliseconds=20)

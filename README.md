@@ -50,12 +50,12 @@ Buttons do nothing during quiet hours, 19:30 to 6:30 unless you change them. To 
 
 Shut the Pi down (`ssh -t NAME@kabootar.local sudo poweroff`) and unplug it first. These are places on its 40-pin header, where pin 1 is at the end away from the USB ports, in the row nearer the middle of the board.
 
-| Button | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
-|---|---|---|---|---|---|---|---|---|
-| Press, header pin | 11 | 13 | 15 | 29 | 31 | 33 | 35 | 37 |
-| Light, header pin | 12 | 16 | 18 | 22 | 32 | 36 | 38 | 40 |
-| Press, GPIO number | 17 | 27 | 22 | 5 | 6 | 13 | 19 | 26 |
-| Light, GPIO number | 18 | 23 | 24 | 25 | 12 | 16 | 20 | 21 |
+| Button | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Press, header pin | 11 | 13 | 15 | 29 | 31 | 33 | 35 | 37 | 7 | 21 |
+| Light, header pin | 12 | 16 | 18 | 22 | 32 | 36 | 38 | 40 | 19 | 23 |
+| Press, GPIO number | 17 | 27 | 22 | 5 | 6 | 13 | 19 | 26 | 4 | 9 |
+| Light, GPIO number | 18 | 23 | 24 | 25 | 12 | 16 | 20 | 21 | 10 | 11 |
 
 - **Press:** one tab of the button's switch to its press pin, the other to ground (pin 9). Either way round.
 - **Light:** one tab to its light pin, the other to ground. It only works one way round, so swap the two if it stays dark. The 5V lights in our buttons (EG STARTS, 30 mm) also work on the 3.3V a light pin gives. Never connect 5V (pins 2 and 4) to any of these pins: it would damage the Pi.
