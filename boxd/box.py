@@ -33,6 +33,8 @@ class Box:
     def configure(self, changes):
         self.cfg.update(changes)
         self.store.save_setting("config", self.cfg.as_dict())
+        if "volume" in changes:
+            self.events.put(("try_volume", None, time.monotonic()))
 
     def button(self, kind, slot):
         """`kind` is "press" or "release". May be called from any thread."""

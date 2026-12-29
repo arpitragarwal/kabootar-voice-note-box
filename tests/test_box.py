@@ -471,6 +471,27 @@ def test_quiet_hours(rig):
     assert rig.c.lights() == {0: "on"}
 
 
+def test_the_volume_sound_never_gets_in_his_way(rig):
+    rig.c.try_volume()
+    assert rig.audio.log == ["volume"]
+    rig.run(1)
+    rig.audio.log.clear()
+    rig.arrives(rig.gran, 2.0)
+    rig.tap(0)
+    rig.c.try_volume()                       # while a message plays
+    assert "volume" not in rig.audio.log
+    rig.run(3)
+    rig.c.press(0)
+    rig.c.try_volume()                       # while he is pressing
+    rig.run(HOLD_S + 0.5)
+    rig.c.try_volume()                       # and while he talks
+    rig.c.release(0)
+    rig.run(3)
+    rig.cfg.quiet_start, rig.cfg.quiet_end = clock(11), clock(13)
+    rig.c.try_volume()
+    assert "volume" not in rig.audio.log
+
+
 def test_quiet_hours_span_midnight():
     cfg = Config(quiet_start=clock(19, 30), quiet_end=clock(6, 30))
     at = lambda h: cfg.is_quiet(datetime(2026, 12, 21, h).timestamp())

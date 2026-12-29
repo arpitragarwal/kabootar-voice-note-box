@@ -8,7 +8,7 @@ import pytest
 import soundfile as sf
 
 from boxd import audio as audio_module
-from boxd.audio import CHIMES, RATE, DeviceAudio, find_device, resample
+from boxd.audio import CHIMES, RATE, DeviceAudio, find_device, resample, volume_gain
 from boxd.config import Config
 from boxd.controller import SpeakerFailed
 
@@ -91,11 +91,17 @@ def test_records_every_block(sd, tmp_path, keep):
         assert sf.info(str(path)).frames == RATE
 
 
+def test_each_step_of_the_volume_slider_sounds_the_same():
+    steps = [volume_gain(n / 20) for n in range(1, 21)]
+    assert steps[0] == pytest.approx(0.05) and steps[-1] == 1
+    assert np.diff(np.log(steps)) == pytest.approx(np.log(20) / 19)
+
+
 def test_playback_is_raised_then_scaled_by_volume(sd, tmp_path):
     sf.write(str(tmp_path / "q.wav"), np.full(4800, 0.1), RATE)
     audio = DeviceAudio(Config(volume=0.5))
     audio.play(tmp_path / "q.wav")
-    assert np.abs(sd.played[0]).max() == pytest.approx(0.2, abs=0.01)
+    assert np.abs(sd.played[0]).max() == pytest.approx(0.4 * volume_gain(0.5), abs=0.005)
     assert audio.playing()
     sd.stream.active = False
     assert not audio.playing()

@@ -2,7 +2,7 @@
 
 A tap listens and a hold talks, whether or not the button is lit.
 
-`press`, `release` and `tick` must all be called from one thread.
+`press`, `release`, `try_volume` and `tick` must all be called from one thread.
 
 `audio` provides: play(path), chime(name), playing(), stop_playing(), open_mic(),
 mic_ready(), close_mic(), start_recording(path), recording() -> RecStatus,
@@ -71,6 +71,11 @@ class Controller:
                 self._ends_at = at + self.cfg.release_wait_s
             else:
                 self._give_up()    # at once, or noise made while mashing could still be sent
+
+    def try_volume(self, _slot=None, _at=None):
+        """The parents moved the volume slider: lets them hear it, unless he is busy or it is quiet hours."""
+        if self.state is State.IDLE and not self._pressed and not self.cfg.is_quiet(self.wall()):
+            self.audio.chime("volume")
 
     def tick(self):
         if self._pressed and self.mono() - self._pressed[1] >= HOLD_S:

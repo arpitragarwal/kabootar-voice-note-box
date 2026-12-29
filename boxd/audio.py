@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
+from .config import LIMITS
 from .controller import SpeakerFailed
 from .speech import RecStatus, SpeechDetector
 
@@ -51,6 +52,8 @@ CHIMES = {
     "sent": np.concatenate([_tones((523, 0.1), (659, 0.1), (784, 0.2)), _pigeon("flap")]),
     "new": _pigeon("coo"),
     "no": _tones((220, 0.25)),
+    # For the parents, when they move the volume slider. Nothing he does sounds like it.
+    "volume": _tones((587, 0.15), (440, 0.25)),
     # Between two messages: a pause, one soft ding, a pause.
     "next": np.concatenate([_tones((0, 0.4)), _tones((660, 0.25), gain=0.15), _tones((0, 0.4))]),
 }
@@ -62,6 +65,16 @@ def resample(data, rate):
         return data
     n = max(1, round(len(data) * RATE / rate))
     return np.fft.irfft(np.fft.rfft(data), n).astype(np.float32) * (n / len(data))
+
+
+def volume_gain(volume):
+    """What the volume setting multiplies the sound by.
+
+    Ears hear ratios, so equal steps of the slider have to be equal ratios. Both
+    ends stay as they are: 1 is the sound itself, and the lowest is still heard.
+    """
+    low = LIMITS["volume"][0]
+    return low ** ((1 - volume) / (1 - low))
 
 
 def level_out(data):
@@ -210,7 +223,7 @@ class DeviceAudio:
 
     def _start_output(self, data):
         self._out = None
-        data = np.clip(data * self.cfg.volume, -1, 1)
+        data = np.clip(data * volume_gain(self.cfg.volume), -1, 1)
         self._use("output", lambda device: self.sd.play(data, RATE, device=device))
         self._out = self.sd.get_stream()
 

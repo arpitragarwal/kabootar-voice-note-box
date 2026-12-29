@@ -11,7 +11,7 @@ class Config:
     max_record_s: float = 60.0      # longest single message
     release_wait_s: float = 1.0     # from letting go to the end, in case his hand slipped
     max_sends_per_hour: int = 30    # across all people
-    volume: float = 0.7             # 0..1
+    volume: float = 0.9             # where the slider is; audio.volume_gain makes it a loudness
     quiet_start: time = time(19, 30)
     quiet_end: time = time(6, 30)
     quiet_enabled: bool = True

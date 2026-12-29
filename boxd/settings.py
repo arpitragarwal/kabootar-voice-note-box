@@ -119,7 +119,8 @@ class Settings:
             strangers[m.sender] = {"ids": list(m.sender), "name": m.name, "at": m.sent_at,
                                    "count": strangers.get(m.sender, {}).get("count", 0) + 1}
         return {"link": self.box.transport.status(), "archive": self.archive.status(),
-                "config": self.box.cfg.as_dict(), "buttons": BUTTONS,
+                "config": self.box.cfg.as_dict(), "quiet": self.box.cfg.is_quiet(self.clock()),
+                "buttons": BUTTONS,
                 "people": [{k: p[k] for k in ("id", "name", "slot", "phone", "lid")}
                            for p in self.store.people()],
                 "removed": [dict(p) for p in self.store.removed_people()],

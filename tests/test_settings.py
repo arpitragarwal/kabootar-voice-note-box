@@ -18,6 +18,7 @@ import soundfile as sf
 from boxd.archive import Archive
 from boxd.audio import SilentAudio
 from boxd.box import Box
+from boxd.config import Config
 from boxd.settings import COOL_DOWN_S, NOTES, TRIES, Settings
 from boxd.sim import FakeRelatives, make_server
 from boxd.transport import Incoming
@@ -105,7 +106,7 @@ def test_changing_the_password_signs_everyone_out(site):
 def test_other_websites_cannot_post(site):
     site.login()
     code, _ = site.ask("POST", "/api/config", {"volume": 0.1}, {"Content-Type": "text/plain"})
-    assert code == 400 and site.box.cfg.volume == 0.7
+    assert code == 400 and site.box.cfg.volume == Config().volume
 
 
 # using it
@@ -138,6 +139,30 @@ def test_new_number_drops_the_old_hidden_id(site):
     assert site.state()["people"][0]["lid"] == "5@lid"
     site.do("person", id=i, name="Nani", phone="+919800000002", slot=1)
     assert site.state()["people"][0]["lid"] is None
+
+
+def test_moving_the_volume_slider_can_be_heard(site):
+    site.login()
+    site.box.cfg.quiet_enabled = False
+    runs = threading.Thread(target=site.box.run, daemon=True)
+    runs.start()
+    try:
+        site.do("config", max_record_s=30)
+        site.do("config", volume=0.4)
+        end = time.monotonic() + 5
+        while not site.box.audio.log and time.monotonic() < end:
+            time.sleep(0.01)
+        assert site.box.audio.log == ["volume"] and site.state()["quiet"] is False
+    finally:
+        site.box.stop()
+        runs.join(timeout=5)
+
+
+def test_the_page_knows_when_it_is_quiet_hours(site):
+    site.login()
+    site.now.t = datetime(2026, 12, 21, 23).timestamp()
+    site.login()
+    assert site.state()["quiet"] is True
 
 
 def test_settings_apply_at_once_and_last(site):
