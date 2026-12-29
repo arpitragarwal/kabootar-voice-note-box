@@ -40,7 +40,7 @@ Each part leaves its work in the store for the next, so a slow connection never 
 
 ## For parents
 
-![The settings page on a phone: a log of every voice note, the list of people, and settings for volume, quiet hours and limits](docs/images/settings.png)
+![The settings page on a phone: a log of every voice note, settings with the connection status on top, and the list of people](docs/images/settings.png)
 
 The settings page opens in any browser on the home Wi-Fi. Listening there doesn't mark a message as heard.
 
