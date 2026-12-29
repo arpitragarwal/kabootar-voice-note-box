@@ -224,6 +224,13 @@ class Store:
             "SELECT 'inbox', i.id, i.path, i.sent_at, p.name FROM inbox i "
             "JOIN people p ON p.id=i.person_id WHERE i.archived_at IS NULL ORDER BY at LIMIT ?", limit)
 
+    def just_before(self, row):
+        """The messages before this one, the same way and within two hours: enough for when the clocks go back."""
+        box, at = {"outbox": ("outbox", "created_at"), "inbox": ("inbox", "sent_at")}[row["box"]]
+        return self._all(
+            f"SELECT '{box}' box, m.id, m.path, m.{at} at, p.name FROM {box} m JOIN people p ON p.id=m.person_id "
+            f"WHERE m.id<? AND ABS(m.{at}-?)<=7200 ORDER BY m.id", row["id"], row["at"])
+
     def unarchived_count(self) -> int:
         return self._one("SELECT (SELECT COUNT(*) FROM outbox WHERE archived_at IS NULL) + "
                          "(SELECT COUNT(*) FROM inbox WHERE archived_at IS NULL) n")["n"]

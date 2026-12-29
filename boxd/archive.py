@@ -13,12 +13,24 @@ from datetime import datetime
 from pathlib import Path
 
 
-def cloud_name(row):
-    when = datetime.fromtimestamp(row["at"])
-    name = " ".join(re.sub(r"[^\w '-]", " ", row["name"]).split()) or "someone"
-    way = "to" if row["box"] == "outbox" else "from"
-    return (f"{when:%Y-%m}/{when:%Y-%m-%d %H.%M.%S} {way} {name} ({row['id']})"
-            f"{Path(row['path']).suffix}")
+def cloud_name(row, earlier=()):
+    """Such as "2026-12/12-28 19.15 from Grandma.ogg", and "from Grandma 2" for her next in that minute.
+
+    `earlier` holds the messages before it that could have the same name, oldest first.
+    Counting them again gives the same answer, so a repeated upload repeats the name.
+    """
+    taken = set()
+    for r in (*earlier, row):
+        when = datetime.fromtimestamp(r["at"])
+        who = " ".join(re.sub(r"[^\w '-]", " ", r["name"]).split()) or "someone"
+        way = "to" if r["box"] == "outbox" else "from"
+        name = plain = f"{when:%Y-%m}/{when:%m-%d %H.%M} {way} {who}"
+        n = 1
+        while name in taken:
+            n += 1
+            name = f"{plain} {n}"
+        taken.add(name)
+    return name + Path(row["path"]).suffix
 
 
 class Archive:
@@ -59,7 +71,8 @@ class Archive:
         shutil.rmtree(self.batch, ignore_errors=True)      # links left by an interrupted run
         ready = []
         for row in rows:
-            src, dst = Path(row["path"]), self.batch / cloud_name(row)
+            src = Path(row["path"])
+            dst = self.batch / cloud_name(row, self.store.just_before(row))
             if not src.exists():
                 self.log(f"archive: {row['box']} {row['id']} has no file any more, skipping it")
                 self.store.set_archived(row["box"], row["id"], -1)

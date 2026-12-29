@@ -2,6 +2,7 @@
 import http.client
 import io
 import json
+import os
 import socket
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from boxd.archive import Archive
+from boxd.archive import Archive, cloud_name
 from boxd.audio import SilentAudio
 from boxd.box import Box
 from boxd.config import Config
@@ -332,11 +333,46 @@ def cloud(site, tmp_path):
 def test_archives_each_message_once(cloud):
     assert cloud.a.status()["waiting"] == 2
     cloud.a.upload()
-    assert cloud.files() == ["2026-12/2026-12-21 22.34.10 to Gran Nani (1).flac",
-                             "2026-12/2026-12-21 22.35.10 from Gran Nani (1).ogg"]
+    assert cloud.files() == ["2026-12/12-21 22.34 to Gran Nani.flac",
+                             "2026-12/12-21 22.35 from Gran Nani.ogg"]
     assert (cloud.dst / cloud.files()[0]).read_bytes() == b"his.flac"
     assert cloud.a.status()["waiting"] == 0 and cloud.a.upload() is False
     assert (cloud.tmp / "his.flac").exists() and not (cloud.tmp / "batch").exists()
+
+
+def test_messages_in_the_same_minute_get_a_number(cloud):
+    def arrives(wa_id, person, secs):
+        (cloud.tmp / wa_id).with_suffix(".ogg").write_bytes(wa_id.encode())
+        cloud.store.add_incoming(wa_id, person, (cloud.tmp / wa_id).with_suffix(".ogg"), AT + secs)
+
+    awkward = cloud.store.add_person("Gran Nani 2", 1, "+2")
+    cloud.a.upload()                         # the first has gone already
+    arrives("second", cloud.gran, 70)
+    arrives("other", awkward, 75)            # her name is what the second one is now called
+    arrives("next minute", cloud.gran, 120)
+    cloud.a.upload()
+    minute = "2026-12/12-21 22.35 from Gran Nani"
+    named = {f: (cloud.dst / f).read_bytes().decode() for f in cloud.files() if "from" in f}
+    assert named == {f"{minute}.ogg": "hers.ogg", f"{minute} 2.ogg": "second", f"{minute} 2 2.ogg": "other",
+                     "2026-12/12-21 22.36 from Gran Nani.ogg": "next minute"}
+
+    cloud.store._run("UPDATE inbox SET archived_at=NULL")
+    cloud.a.upload()                         # the same names again, or --immutable would refuse
+    assert len([f for f in cloud.files() if "from" in f]) == 4
+
+
+def test_an_hour_that_comes_twice_does_not_repeat_a_name():
+    row = lambda n, at: {"box": "inbox", "id": n, "path": "a.ogg", "at": at, "name": "Gran"}
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = "America/Los_Angeles"
+    time.tzset()
+    try:
+        first = datetime(2026, 11, 1, 1, 15).timestamp()
+        assert cloud_name(row(1, first)) == "2026-11/11-01 01.15 from Gran.ogg"
+        assert cloud_name(row(2, first + 3600), [row(1, first)]) == "2026-11/11-01 01.15 from Gran 2.ogg"
+    finally:
+        os.environ.pop("TZ") if old is None else os.environ.update(TZ=old)
+        time.tzset()
 
 
 @pytest.mark.parametrize("mode", ["down", "corrupt"])
